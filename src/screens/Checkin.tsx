@@ -4,7 +4,6 @@ import { toJpeg } from '../image.ts';
 import { earnsPoint, today } from '../scoring.ts';
 import type { Data, Season } from '../types.ts';
 import { message, shortDate } from '../ui.tsx';
-import { VERSION } from '../version.ts';
 import { DoneToday } from './DoneToday.tsx';
 
 const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
@@ -83,7 +82,6 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
       {/* o vídeo fica invisível: quem aparece é o canvas */}
       <div className="viewfinder skeleton" hidden={error !== ''}>
         <video ref={video} autoPlay muted playsInline />
-        <span className="muted">Abrindo câmera… {VERSION}</span>
         <canvas ref={preview} className={ready ? 'ready' : ''} />
       </div>
       <div className="row" hidden={error !== ''}>

@@ -162,6 +162,3 @@ button.back-link { align-self: flex-start; padding-left: 0; }
 .viewfinder video, .viewfinder canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .viewfinder canvas { transition: opacity 0.25s; }
 .viewfinder canvas.ready { opacity: 1; }
-
-.viewfinder span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.version { text-align: center; }
