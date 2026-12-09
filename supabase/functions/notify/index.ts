@@ -30,13 +30,13 @@ Deno.serve(async (request) => {
     .eq('user_id', auth.user.id)
     .is('notified_at', null)
     .gte('created_at', new Date(Date.now() - 5 * 60 * 1000).toISOString())
-    .select('activity')
+    .select('id')
     .maybeSingle();
   if (error) return reply(500, { error: error.message });
   if (!checkin) return reply(200, { sent: 0 });
 
   const { data: author } = await db.from('profiles').select('name').eq('id', auth.user.id).single();
-  const { data: subscriptions } = await db.from('push_subscriptions').select('*').neq('user_id', auth.user.id);
+  const { data: subscriptions } = await db.from('push_subscriptions').select('*'); // o grupo todo, inclusive quem treinou
 
   webpush.setVapidDetails(
     'https://mcarolmartins.github.io/gymtega/',
@@ -44,8 +44,8 @@ Deno.serve(async (request) => {
     Deno.env.get('VAPID_PRIVATE_KEY')!,
   );
   const message = JSON.stringify({
-    title: `${author?.name ?? 'Alguém'} treinou! 🔥`,
-    body: `${checkin.activity}. Vem ver e votar.`,
+    title: `${author?.name ?? 'Alguém'} treinou! 💪🏽`,
+    body: 'Vem ver e votar.',
   });
 
   const results = await Promise.allSettled(
