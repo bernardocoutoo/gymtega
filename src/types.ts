@@ -14,4 +14,8 @@ export type Checkin = {
   likes: string[];
   dislikes: string[];
 };
-export type Data = { meId: string; members: Member[]; seasons: Season[]; checkins: Checkin[] };
+/** O mínimo de cada check-in que a pontuação precisa; o feed busca o resto aos poucos. */
+export type CheckinSummary = Pick<Checkin, 'id' | 'seasonId' | 'userId' | 'day' | 'createdAt' | 'annulled'>;
+export type Data = { meId: string; members: Member[]; seasons: Season[]; checkins: CheckinSummary[] };
+/** Posição no feed (mais novo primeiro): data de criação e, no empate, o id. */
+export type FeedCursor = Pick<Checkin, 'createdAt' | 'id'>;

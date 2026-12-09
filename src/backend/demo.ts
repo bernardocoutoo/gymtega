@@ -1,6 +1,6 @@
 // Modo demonstração: tudo fica só neste navegador. Serve para testar sem o Supabase.
 import { annulment, today, votingOpen } from '../scoring.ts';
-import type { Checkin, Data, Member, Season } from '../types.ts';
+import type { Checkin, Data, FeedCursor, Member, Season } from '../types.ts';
 import type { Backend } from './types.ts';
 
 type Stored = {
@@ -92,6 +92,17 @@ export function demoBackend(): Backend {
         seasons: s.seasons,
         checkins: s.checkins.map((c) => ({ ...c, ...annulment(c.createdAt, c.dislikes.length, s.members) })),
       };
+    },
+    async feed({ after, upTo, limit = 20 }) {
+      const s = read();
+      // mesma ordem do Supabase: mais novo primeiro, id desempata
+      // negativo quando a vem antes de b
+      const order = (a: FeedCursor, b: FeedCursor) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
+      const all = s.checkins
+        .map((c) => ({ ...c, ...annulment(c.createdAt, c.dislikes.length, s.members) }))
+        .sort(order);
+      if (upTo) return all.filter((c) => order(c, upTo) <= 0);
+      return all.filter((c) => !after || order(c, after) > 0).slice(0, limit);
     },
     async photoUrls(paths) {
       const { photos } = read();
