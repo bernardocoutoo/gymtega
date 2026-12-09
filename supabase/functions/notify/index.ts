@@ -36,7 +36,7 @@ Deno.serve(async (request) => {
   if (!checkin) return reply(200, { sent: 0 });
 
   const { data: author } = await db.from('profiles').select('name').eq('id', auth.user.id).single();
-  const { data: subscriptions } = await db.from('push_subscriptions').select('*'); // o grupo todo, inclusive quem treinou
+  const { data: subscriptions } = await db.from('push_subscriptions').select('*').neq('user_id', auth.user.id); // todos menos quem treinou
 
   webpush.setVapidDetails(
     'https://mcarolmartins.github.io/gymtega/',
