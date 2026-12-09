@@ -11,6 +11,7 @@ const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
 /** Câmera ao vivo. A galeria é oferecida logo abaixo, no Checkin. */
 function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () => void; onPhoto: (photo: Blob) => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const preview = useRef<HTMLCanvasElement>(null);
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -18,6 +19,20 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
   useEffect(() => {
     let stream: MediaStream | null = null;
     let cancelled = false;
+    let frame = 0;
+    // O iPhone mostra o vídeo inteiro por um instante antes de recortar.
+    // Por isso a prévia é desenhada aqui, já com o quadrado do centro.
+    const draw = () => {
+      frame = requestAnimationFrame(draw);
+      const v = video.current;
+      const c = preview.current;
+      if (!v || !c || v.readyState < 2 || !v.videoWidth) return;
+      const side = Math.min(v.videoWidth, v.videoHeight);
+      const size = Math.min(side, 1080);
+      if (c.width !== size) c.width = c.height = size;
+      c.getContext('2d')!.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, size, size);
+      setReady(true);
+    };
     const stop = (s: MediaStream) => s.getTracks().forEach((t) => t.stop());
     setReady(false);
     setError('');
@@ -31,6 +46,7 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
         if (cancelled) return stop(s);
         stream = s;
         video.current!.srcObject = s;
+        draw();
       } catch (e) {
         if (cancelled) return;
         const denied = e instanceof DOMException && e.name === 'NotAllowedError';
@@ -39,7 +55,9 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
     })();
     return () => {
       cancelled = true;
+      cancelAnimationFrame(frame);
       if (stream) stop(stream);
+      if (video.current) video.current.srcObject = null;
     };
   }, [facing, attempt]);
 
@@ -56,9 +74,10 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
         <p className="muted">Abriu o link pelo WhatsApp ou Instagram? Abra no Safari ou no Chrome.</p>
       </section>
       )}
-      {/* a moldura já nasce quadrada; a imagem só aparece quando está rodando, sem pulo */}
+      {/* o vídeo fica invisível: quem aparece é o canvas */}
       <div className="viewfinder skeleton" hidden={error !== ''}>
-        <video ref={video} className={ready ? 'ready' : ''} autoPlay muted playsInline onPlaying={() => setReady(true)} />
+        <video ref={video} autoPlay muted playsInline />
+        <canvas ref={preview} className={ready ? 'ready' : ''} />
       </div>
       <div className="row" hidden={error !== ''}>
         <button onClick={() => setFacing(facing === 'user' ? 'environment' : 'user')}>Virar câmera</button>
