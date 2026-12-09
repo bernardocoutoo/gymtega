@@ -85,7 +85,28 @@ nav {
 nav button { flex: 1; max-width: 96px; background: none; font-size: 12px; padding: 8px 2px; color: var(--muted); }
 nav button.on { background: var(--accent); color: var(--on-accent); }
 
-.page { display: flex; flex-direction: column; gap: 12px; animation: enter 0.22s ease-out backwards; }
+.page { display: flex; flex-direction: column; gap: 12px; }
+@supports not (view-transition-name: page) {
+  .page { animation: enter 0.35s ease-out backwards; }
+}
+
+/* a tela antiga sai enquanto a nova entra; o menu de baixo fica parado.
+   Os nomes só existem durante a troca, para não mudar a ordem das camadas no resto do tempo. */
+html[data-moving] .page { view-transition-name: page; }
+html[data-moving] nav { view-transition-name: menu; }
+::view-transition-old(page), ::view-transition-new(page) {
+  height: auto; animation: 0.38s cubic-bezier(0.25, 0.8, 0.25, 1) both;
+}
+::view-transition-old(page) { animation-name: leave-left; }
+::view-transition-new(page) { animation-name: arrive-right; }
+html[data-direction='back']::view-transition-old(page) { animation-name: leave-right; }
+html[data-direction='back']::view-transition-new(page) { animation-name: arrive-left; }
+@keyframes leave-left { to { transform: translateX(-35%); opacity: 0; } }
+@keyframes leave-right { to { transform: translateX(35%); opacity: 0; } }
+@keyframes arrive-right { from { transform: translateX(35%); opacity: 0; } }
+@keyframes arrive-left { from { transform: translateX(-35%); opacity: 0; } }
+
+nav button { transition: background-color 0.3s, color 0.3s; }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
 
 .skeleton { animation: pulse 1.2s ease-in-out infinite alternate; background: var(--card); border-radius: 12px; }

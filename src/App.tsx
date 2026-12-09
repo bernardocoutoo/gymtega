@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { backend } from './backend/index.ts';
 import { Auth } from './screens/Auth.tsx';
 import { Checkin } from './screens/Checkin.tsx';
@@ -41,9 +42,28 @@ export function App() {
   }, [reload]);
 
   const go = (next: Tab) => {
-    setTab(next);
-    window.scrollTo(0, 0);
-    void reload();
+    const show = () => {
+      setTab(next);
+      window.scrollTo(0, 0);
+    };
+    const order = Object.keys(tabs);
+    const root = document.documentElement;
+    root.dataset.direction = order.indexOf(next) < order.indexOf(tab) ? 'back' : 'forward';
+
+    // aparelhos antigos não têm essa API e ficam com a animação simples do CSS
+    if (next === tab || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      show();
+      void reload();
+      return;
+    }
+    root.dataset.moving = '';
+    const transition = document.startViewTransition(() => flushSync(show));
+    // a animação é cancelada se o app for para o fundo; a troca de aba acontece mesmo assim
+    transition.ready.catch(() => {});
+    void transition.finished.finally(() => {
+      delete root.dataset.moving;
+      void reload();
+    });
   };
 
   if (signedIn === false) return <Auth onDone={() => { setTab('table'); void reload(); }} />;
