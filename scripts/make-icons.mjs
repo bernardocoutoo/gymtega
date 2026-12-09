@@ -39,22 +39,27 @@ const chunk = (type, data) => {
   return out;
 };
 
-function png(size) {
-  const raw = Buffer.alloc((size * 3 + 1) * size);
+// badge: o ícone da barra de status do Android só usa a transparência, então é branco no vazio
+function png(size, badge = false) {
+  const bytes = badge ? 4 : 3;
+  const zoom = badge ? 0.84 : 1; // o badge não tem margem, para ficar legível pequeno
+  const at100 = (v) => 50 + ((v / size) * 100 - 50) * zoom;
+  const raw = Buffer.alloc((size * bytes + 1) * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       let hits = 0;
       for (let i = 0; i < 16; i++) {
-        hits += inside(((x + ((i % 4) + 0.5) / 4) / size) * 100, ((y + (Math.floor(i / 4) + 0.5) / 4) / size) * 100);
+        hits += inside(at100(x + ((i % 4) + 0.5) / 4), at100(y + (Math.floor(i / 4) + 0.5) / 4));
       }
-      const at = y * (size * 3 + 1) + 1 + x * 3;
-      for (let c = 0; c < 3; c++) raw[at + c] = Math.round(DARK[c] + ((LIME[c] - DARK[c]) * hits) / 16);
+      const at = y * (size * bytes + 1) + 1 + x * bytes;
+      if (badge) raw.set([255, 255, 255, Math.round((255 * hits) / 16)], at);
+      else for (let c = 0; c < 3; c++) raw[at + c] = Math.round(DARK[c] + ((LIME[c] - DARK[c]) * hits) / 16);
     }
   }
   const header = Buffer.alloc(13);
   header.writeUInt32BE(size, 0);
   header.writeUInt32BE(size, 4);
-  header.set([8, 2, 0, 0, 0], 8);
+  header.set([8, badge ? 6 : 2, 0, 0, 0], 8);
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk('IHDR', header),
@@ -66,3 +71,4 @@ function png(size) {
 for (const [name, size] of [['apple-touch-icon', 180], ['icon-192', 192], ['icon-512', 512]]) {
   writeFileSync(`public/${name}.png`, png(size));
 }
+writeFileSync('public/badge.png', png(96, true));
