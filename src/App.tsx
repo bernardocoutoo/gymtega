@@ -5,6 +5,7 @@ import { Auth } from './screens/Auth.tsx';
 import { Checkin } from './screens/Checkin.tsx';
 import { Celebration } from './screens/Celebration.tsx';
 import { Feed } from './screens/Feed.tsx';
+import { AskNotifications, askAgainAfterLogin } from './screens/AskNotifications.tsx';
 import { Profile, type Section } from './screens/Profile.tsx';
 import { Rules } from './screens/Rules.tsx';
 import { Season } from './screens/Season.tsx';
@@ -78,7 +79,7 @@ export function App() {
     window.scrollTo(0, 0);
   };
 
-  if (signedIn === false) return <Auth onDone={() => { setTab('table'); setSection(null); void reload(); }} />;
+  if (signedIn === false) return <Auth onDone={() => { askAgainAfterLogin(); setTab('table'); setSection(null); void reload(); }} />;
 
   if (data?.waiting) return <Waiting onCheck={reload} />;
 
@@ -123,6 +124,7 @@ export function App() {
           )}
         </div>
       </main>
+      {!backend.demo && <AskNotifications />}
       {celebration && <Celebration point={celebration.point} onDone={() => setCelebration(null)} />}
       <nav>
         {(Object.keys(tabs) as Tab[]).map((key) => (

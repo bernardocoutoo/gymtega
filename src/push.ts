@@ -34,6 +34,9 @@ export async function refreshPush() {
   if (pushSupported && Notification.permission === 'granted' && (await current())) await subscribe();
 }
 
+/** Ainda não respondeu ao pedido do navegador (nem permitiu, nem bloqueou). */
+export const pushUndecided = () => pushSupported && Notification.permission === 'default';
+
 export async function isPushOn() {
   return pushSupported && Notification.permission === 'granted' && (await current()) !== null;
 }
