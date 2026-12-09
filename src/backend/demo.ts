@@ -93,12 +93,13 @@ export function demoBackend(): Backend {
         checkins: s.checkins.map((c) => ({ ...c, ...annulment(c.createdAt, c.dislikes.length, s.members) })),
       };
     },
-    async feed({ after, upTo, limit = 20 }) {
+    async feed({ after, upTo, limit = 20, userId }) {
       const s = read();
       // mesma ordem do Supabase: mais novo primeiro, id desempata
       // negativo quando a vem antes de b
       const order = (a: FeedCursor, b: FeedCursor) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
       const all = s.checkins
+        .filter((c) => !userId || c.userId === userId)
         .map((c) => ({ ...c, ...annulment(c.createdAt, c.dislikes.length, s.members) }))
         .sort(order);
       if (upTo) return all.filter((c) => order(c, upTo) <= 0);

@@ -3,7 +3,9 @@ import type { Data, Season } from '../types.ts';
 import { Avatar, shortDate } from '../ui.tsx';
 import { Notifications } from './Notifications.tsx';
 
-export function Table({ data, season, onCheckin }: { data: Data; season: Season; onCheckin: () => void }) {
+type Props = { data: Data; season: Season; onCheckin: () => void; onPerson: (userId: string) => void };
+
+export function Table({ data, season, onCheckin, onPerson }: Props) {
   const rows = ranking(data.members, data.checkins, season);
   const started = rows.some((r) => r.points > 0) && rows.length > 1;
   const week = weekOf(today());
@@ -29,12 +31,14 @@ export function Table({ data, season, onCheckin }: { data: Data; season: Season;
           return (
             <li key={row.member.id} className={first ? 'first' : last ? 'last' : ''}>
               <span className="position">{i + 1}</span>
-              <Avatar member={row.member} />
-              <span className="name">
-                {row.member.name}
-                {first && <small>Churrasco de graça</small>}
-                {last && <small>Já pode separar o da carne</small>}
-              </span>
+              <button className="who" onClick={() => onPerson(row.member.id)} aria-label={`Ver os treinos de ${row.member.name}`}>
+                <Avatar member={row.member} />
+                <span className="name">
+                  {row.member.name}
+                  {first && <small>Churrasco de graça</small>}
+                  {last && <small>Já pode separar o da carne</small>}
+                </span>
+              </button>
               <span>{row.points} {row.points === 1 ? 'ponto' : 'pontos'}</span>
             </li>
           );

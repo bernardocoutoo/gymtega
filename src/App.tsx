@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { backend } from './backend/index.ts';
 import { Auth } from './screens/Auth.tsx';
 import { Checkin } from './screens/Checkin.tsx';
@@ -25,6 +25,8 @@ export function App() {
   const [back, setBack] = useState(false);
   const [section, setSection] = useState<Section | null>(null);
   const [celebration, setCelebration] = useState<{ point: boolean } | null>(null);
+  // feed de uma pessoa, aberto por cima da aba atual (que continua montada, no mesmo ponto da rolagem)
+  const [person, setPerson] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -58,12 +60,41 @@ export function App() {
     if (signedIn) refreshPush().catch(() => {});
   }, [signedIn]);
 
+  // o voltar do celular também fecha o feed da pessoa
+  useEffect(() => {
+    const onPop = () => setPerson(null);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // ao fechar, volta para onde estava na aba de baixo
+  const returnTo = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (person || returnTo.current === null) return;
+    window.scrollTo(0, returnTo.current);
+    returnTo.current = null;
+  }, [person]);
+
+  const showPerson = (id: string) => {
+    history.pushState({ person: id }, '');
+    returnTo.current = window.scrollY;
+    setBack(false);
+    setPerson(id);
+    window.scrollTo(0, 0);
+  };
+  const closePerson = () => {
+    if (history.state?.person) history.back();
+    else setPerson(null);
+  };
+
   const go = (next: Tab) => {
     const order = Object.keys(tabs);
     if (next !== tab) setBack(order.indexOf(next) < order.indexOf(tab));
     else if (section) setBack(true);
     setTab(next);
     setSection(null);
+    returnTo.current = null;
+    setPerson(null);
     window.scrollTo(0, 0);
     void reload();
   };
@@ -95,9 +126,14 @@ export function App() {
         {backend.demo && <p className="banner">Modo demonstração: os dados ficam só neste aparelho.</p>}
         {error && <p className="error">{error}</p>}
         {/* a key refaz o elemento a cada aba, o que dispara a animação */}
-        <div key={`${tab}-${section}`} className={back ? 'page back' : 'page'}>
-          {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} />}
-          {tab === 'feed' && <Feed data={data} onChange={reload} />}
+        {person && (
+          <div key={`pessoa-${person}`} className="page person">
+            <Feed data={data} onChange={reload} person={person} onBack={closePerson} />
+          </div>
+        )}
+        <div key={`${tab}-${section}`} className={back ? 'page back' : 'page'} hidden={!!person}>
+          {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} onPerson={showPerson} />}
+          {tab === 'feed' && <Feed data={data} onChange={reload} onPerson={showPerson} />}
           {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={(point) => { setCelebration({ point }); go('feed'); }} />}
           {tab === 'profile' && !section && <Profile data={data} season={season} onOpen={open} onChange={reload} />}
           {tab === 'profile' && section && (

@@ -72,8 +72,12 @@ export function supabaseBackend(url: string, key: string): Backend {
   const at = (c: FeedCursor) => `created_at.eq."${c.createdAt}"`;
   const older = (c: FeedCursor) => `created_at.lt."${c.createdAt}",and(${at(c)},id.lt.${c.id})`;
   const upTo = (c: FeedCursor) => `created_at.gt."${c.createdAt}",and(${at(c)},id.gte.${c.id})`;
-  const feedQuery = () =>
-    db.from('checkins_view').select('*').order('created_at', { ascending: false }).order('id', { ascending: false });
+  const feedQuery = (userId?: string) => {
+    const query = db.from('checkins_view').select('*');
+    return (userId ? query.eq('user_id', userId) : query)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
+  };
 
   return {
     demo: false,
@@ -125,9 +129,9 @@ export function supabaseBackend(url: string, key: string): Backend {
         })),
       };
     },
-    async feed({ after, upTo: until, limit = 20 }) {
-      if (until) return (await everything((from, to) => feedQuery().or(upTo(until)).range(from, to))).map(toCheckin);
-      const query = after ? feedQuery().or(older(after)) : feedQuery();
+    async feed({ after, upTo: until, limit = 20, userId }) {
+      if (until) return (await everything((from, to) => feedQuery(userId).or(upTo(until)).range(from, to))).map(toCheckin);
+      const query = after ? feedQuery(userId).or(older(after)) : feedQuery(userId);
       return ((check(await query.limit(limit)) as any[]) ?? []).map(toCheckin);
     },
     photoUrls,

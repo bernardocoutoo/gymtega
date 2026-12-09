@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { backend } from '../backend/index.ts';
-import { votingOpen } from '../scoring.ts';
+import { ranking, votingOpen } from '../scoring.ts';
 import type { Checkin, Data } from '../types.ts';
 import { Avatar, message } from '../ui.tsx';
 
@@ -14,6 +14,11 @@ type Props = {
   /** post a mostrar, vindo de uma notificação */
   focus?: number | null;
   onFocused?: () => void;
+  /** feed de uma pessoa só, com a barra de voltar no topo */
+  person?: string;
+  onBack?: () => void;
+  /** toque no nome ou na foto de quem postou */
+  onPerson?: (userId: string) => void;
 };
 
 /** "30/11/2026 - Segunda-feira" (o dia já vem no horário de Brasília) */
@@ -27,7 +32,7 @@ const dayLabel = (day: string) => {
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
-export function Feed({ data, onChange, focus = null, onFocused }: Props) {
+export function Feed({ data, onChange, focus = null, onFocused, person, onBack, onPerson }: Props) {
   const [posts, setPosts] = useState<Checkin[]>([]);
   const [status, setStatus] = useState<'loading' | 'more' | 'end' | 'failed'>('loading');
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -57,7 +62,7 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
     run(async () => {
       try {
         const loaded = current.current;
-        const page = await backend.feed({ after: loaded.at(-1), limit: PAGE });
+        const page = await backend.feed({ after: loaded.at(-1), limit: PAGE, userId: person });
         show([...loaded, ...page], page.length === PAGE);
       } finally {
         fetching.current = false;
@@ -75,8 +80,8 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
     }
     run(async () => {
       const last = current.current.at(-1);
-      if (!last) return show(await backend.feed({ limit: PAGE }), true);
-      show(await backend.feed({ upTo: last }), status !== 'end');
+      if (!last) return show(await backend.feed({ limit: PAGE, userId: person }), true);
+      show(await backend.feed({ upTo: last, userId: person }), status !== 'end');
     });
   }, [data]);
 
@@ -96,7 +101,7 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
   useEffect(() => {
     if (focus === null) return;
     if (!loadedTarget) {
-      if (target) run(async () => show(await backend.feed({ upTo: target }), true));
+      if (target) run(async () => show(await backend.feed({ upTo: target, userId: person }), true));
       return;
     }
     document.getElementById(`checkin-${focus}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -129,9 +134,10 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
 
   return (
     <>
-      <h1>Feed</h1>
+      {person ? <PersonBar data={data} userId={person} onBack={onBack} /> : <h1>Feed</h1>}
       {error && <p className="error">{error}</p>}
-      {status === 'end' && !posts.length && (
+      {status === 'end' && !posts.length && person && <p className="muted">Nenhum treino por aqui ainda.</p>}
+      {status === 'end' && !posts.length && !person && (
         <div className="done">
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <path d="M62 14a38 38 0 1 0 24 54 32 32 0 0 1-24-54z" />
@@ -157,8 +163,17 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
             onAnimationEnd={(e) => e.target === e.currentTarget && setFlash(null)}
           >
             <header>
-              <Avatar member={author} />
-              <strong>{author.name}</strong>
+              {onPerson ? (
+                <button className="who" onClick={() => onPerson(author.id)} aria-label={`Ver os treinos de ${author.name}`}>
+                  <Avatar member={author} />
+                  <strong>{author.name}</strong>
+                </button>
+              ) : (
+                <>
+                  <Avatar member={author} />
+                  <strong>{author.name}</strong>
+                </>
+              )}
               <span className="muted">{time(post.createdAt)}</span>
             </header>
             {urls[post.photoPath] ? (
@@ -191,5 +206,29 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
       )}
       {status === 'failed' && <button onClick={() => { setError(''); setStatus('more'); loadMore(); }}>Tentar de novo</button>}
     </>
+  );
+}
+
+/** Topo do feed de uma pessoa: voltar, foto, nome e como ela está na temporada. */
+function PersonBar({ data, userId, onBack }: { data: Data; userId: string; onBack?: () => void }) {
+  const member = data.members.find((m) => m.id === userId);
+  const season = data.seasons.find((s) => !s.closedAt) ?? data.seasons.at(-1);
+  const rows = season ? ranking(data.members, data.checkins, season) : [];
+  const position = rows.findIndex((r) => r.member.id === userId);
+  const row = rows[position];
+  const total = data.checkins.filter((c) => c.userId === userId && (!season || c.seasonId === season.id)).length;
+  return (
+    <header className="person-bar">
+      <button className="back" onClick={onBack} aria-label="Voltar">‹</button>
+      {member && <Avatar member={member} />}
+      <div>
+        <h1>{member?.name ?? 'Participante'}</h1>
+        {row && (
+          <p className="muted">
+            {position + 1}º · {row.points} {row.points === 1 ? 'ponto' : 'pontos'} · {total} {total === 1 ? 'treino' : 'treinos'}
+          </p>
+        )}
+      </div>
+    </header>
   );
 }
