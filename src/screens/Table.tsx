@@ -2,7 +2,6 @@ import { isFinal, ranking, today, WEEKLY_CAP, weekOf } from '../scoring.ts';
 import type { Data, Season } from '../types.ts';
 import { Avatar, shortDate } from '../ui.tsx';
 import { Notifications } from './Notifications.tsx';
-import { PreSeason } from './PreSeason.tsx';
 
 export function Table({ data, season, onCheckin }: { data: Data; season: Season; onCheckin: () => void }) {
   const rows = ranking(data.members, data.checkins, season);
@@ -14,9 +13,6 @@ export function Table({ data, season, onCheckin }: { data: Data; season: Season;
       .map((c) => c.day),
   ).size;
 
-  const waiting = !season.closedAt && today() < season.startsOn;
-  const playing = !season.closedAt && !waiting;
-
   const status = !season.closedAt
     ? `${today() < season.startsOn ? 'começa em' : 'aberta desde'} ${shortDate(season.startsOn)}`
     : isFinal(season) ? 'encerrada' : 'encerrada, votação em andamento';
@@ -25,8 +21,7 @@ export function Table({ data, season, onCheckin }: { data: Data; season: Season;
     <>
       <h1>Tabela</h1>
       <p className="muted">Temporada {season.number} · {status}</p>
-      {waiting && <PreSeason startsOn={season.startsOn} />}
-      {playing && <p className="muted">Sua semana: {Math.min(myDays, WEEKLY_CAP)} de {WEEKLY_CAP} pontos</p>}
+      {!season.closedAt && <p className="muted">Sua semana: {Math.min(myDays, WEEKLY_CAP)} de {WEEKLY_CAP} pontos</p>}
       <ol className="ranking">
         {rows.map((row, i) => {
           const first = started && i === 0;
@@ -45,7 +40,7 @@ export function Table({ data, season, onCheckin }: { data: Data; season: Season;
           );
         })}
       </ol>
-      {playing && <button className="primary" onClick={onCheckin}>Fazer check-in</button>}
+      {!season.closedAt && <button className="primary" onClick={onCheckin}>Fazer check-in</button>}
       <Notifications onlyWhenOff />
     </>
   );

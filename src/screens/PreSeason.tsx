@@ -11,7 +11,11 @@ export function PreSeason({ startsOn }: { startsOn: string }) {
         <path className="hole" d="M51 52c2 9 13 13 13 24 0 8-6 14-14 14s-14-6-14-14c0-10 11-13 15-24z" />
       </svg>
       <strong>Bora aquecer!</strong>
-      <span className="muted">A temporada começa dia {shortDate(startsOn)}. Quem chegar parado, chega pagando a carne.</span>
+      <span className="muted">
+        A temporada começa dia {shortDate(startsOn)}.
+        <br />
+        Quem chegar parado, chega pagando a carne.
+      </span>
       <span className="countdown">{days === 1 ? 'É amanhã!' : `Faltam ${days} dias`}</span>
     </div>
   );
