@@ -126,6 +126,8 @@ export function demoBackend(): Backend {
       if (value === -1) c.dislikes.push(s.meId!);
       write(s);
     },
+    async savePush() {},
+    async removePush() {},
     async closeSeason() {
       const s = read();
       const season = open(s);

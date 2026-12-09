@@ -74,3 +74,13 @@ update public.seasons set starts_on = '2026-12-11', closed_at = null where numbe
 ```
 npm test
 ```
+
+## Notificações
+
+1. No SQL Editor, rode `supabase/notificacoes.sql`.
+2. Em **Edge Functions**, crie a função `notify` com o conteúdo de `supabase/functions/notify/index.ts`.
+3. Nas configurações da função, desligue **Verify JWT with legacy secret** (a função confere o login sozinha).
+4. Em **Edge Functions → Secrets**, crie `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`.
+   A chave pública também fica em `src/vapid.ts`; a privada nunca vai para o GitHub.
+
+No iPhone, as notificações só funcionam com o app adicionado à tela de início.

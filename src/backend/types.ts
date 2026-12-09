@@ -14,4 +14,6 @@ export type Backend = {
   vote(checkinId: number, value: 1 | -1 | 0): Promise<void>;
   closeSeason(): Promise<void>;
   openSeason(): Promise<void>;
+  savePush(subscription: PushSubscriptionJSON): Promise<void>;
+  removePush(endpoint: string): Promise<void>;
 };

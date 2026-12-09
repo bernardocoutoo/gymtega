@@ -7,6 +7,7 @@ import { Rules } from './screens/Rules.tsx';
 import { Season } from './screens/Season.tsx';
 import { Skeleton } from './screens/Skeleton.tsx';
 import { Table } from './screens/Table.tsx';
+import { refreshPush } from './push.ts';
 import type { Data } from './types.ts';
 import { message } from './ui.tsx';
 
@@ -40,6 +41,10 @@ export function App() {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [reload]);
+
+  useEffect(() => {
+    if (signedIn) refreshPush().catch(() => {});
+  }, [signedIn]);
 
   const go = (next: Tab) => {
     const order = Object.keys(tabs);

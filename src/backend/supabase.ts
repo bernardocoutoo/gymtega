@@ -107,10 +107,20 @@ export function supabaseBackend(url: string, key: string): Backend {
     photoUrls,
     async createCheckin({ seasonId, activity, caption, photo }) {
       const photo_path = await upload(photo);
-      check(await db.from('checkins').insert({ season_id: seasonId, activity, caption, photo_path }));
+      const created = check(
+        await db.from('checkins').insert({ season_id: seasonId, activity, caption, photo_path }).select('id').single(),
+      ) as { id: number };
+      // avisa o grupo sem segurar a tela; se o aviso falhar, o check-in continua valendo
+      void db.functions.invoke('notify', { body: { checkinId: created.id } });
     },
     async vote(checkinId, value) {
       check(await db.rpc('vote', { p_checkin: checkinId, p_value: value }));
+    },
+    async savePush({ endpoint, keys }) {
+      check(await db.rpc('save_push', { p_endpoint: endpoint, p_p256dh: keys?.p256dh, p_auth: keys?.auth }));
+    },
+    async removePush(endpoint) {
+      check(await db.rpc('remove_push', { p_endpoint: endpoint }));
     },
     async closeSeason() {
       check(await db.rpc('close_season'));
