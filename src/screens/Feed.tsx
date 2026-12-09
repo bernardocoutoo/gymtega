@@ -5,6 +5,8 @@ import type { Data } from '../types.ts';
 import { Avatar, message, shortDate } from '../ui.tsx';
 
 const PAGE = 20;
+const PAGO = 'PAGO 💪🏽';
+const VAR = 'VAR 📺';
 
 export function Feed({ data, onChange }: { data: Data; onChange: () => Promise<void> }) {
   const [count, setCount] = useState(PAGE);
@@ -59,19 +61,19 @@ export function Feed({ data, onChange }: { data: Data; onChange: () => Promise<v
               <div className="photo skeleton" />
             )}
             <p><strong>{post.activity}</strong> {post.caption}</p>
-            {post.annulled && <p className="error">Anulado pelo grupo</p>}
+            {post.annulled && <p className="error">Anulado pelo {VAR}</p>}
             <div className="row">
               <button disabled={!open} className={mine === 1 ? 'on' : ''} aria-pressed={mine === 1} onClick={() => vote(post.id, mine === 1 ? 0 : 1)}>
-                Like {post.likes.length}
+                {PAGO} {post.likes.length}
               </button>
               <button disabled={!open} className={mine === -1 ? 'on' : ''} aria-pressed={mine === -1} onClick={() => vote(post.id, mine === -1 ? 0 : -1)}>
-                Dislike {post.dislikes.length}
+                {VAR} {post.dislikes.length}
               </button>
             </div>
-            {post.likes.length > 0 && <p className="muted">Like: {names(post.likes)}</p>}
-            {post.dislikes.length > 0 && <p className="muted">Dislike: {names(post.dislikes)}</p>}
+            {post.likes.length > 0 && <p className="muted">{PAGO}: {names(post.likes)}</p>}
+            {post.dislikes.length > 0 && <p className="muted">{VAR}: {names(post.dislikes)}</p>}
             <p className="muted">
-              {votingOpen(post) ? `${post.dislikes.length} de ${post.needed} dislikes para anular` : 'Votação encerrada'}
+              {votingOpen(post) ? `${post.dislikes.length} de ${post.needed} no VAR para anular` : 'Votação encerrada'}
             </p>
           </article>
         );

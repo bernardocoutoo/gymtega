@@ -2,7 +2,7 @@ const rules = [
   ['Pontos', 'Cada dia treinado vale 1 ponto. No máximo 1 por dia e 5 por semana, de segunda a domingo.'],
   ['Treino', 'Qualquer atividade, sem duração mínima.'],
   ['Check-in', 'Foto obrigatória, tirada na hora ou escolhida da galeria. Só vale para o próprio dia, no horário de Brasília.'],
-  ['Contestação', 'O check-in cai se mais da metade dos outros participantes der dislike em até 48 horas. Quem não vota não conta. Os nomes de quem votou aparecem.'],
+  ['Contestação', 'O check-in cai se mais da metade dos outros participantes chamar o VAR 📺 em até 48 horas. PAGO 💪🏽 confirma o treino. Quem não vota não conta. Os nomes de quem votou aparecem.'],
   ['Refazer', 'Check-in anulado pode ser refeito no mesmo dia.'],
   ['6º e 7º dia', 'Não somam ponto, mas contam na sequência e substituem um dia anulado na mesma semana.'],
   ['Temporada', 'Fica aberta até a admin encerrar. As votações em andamento ainda têm 48 horas.'],
