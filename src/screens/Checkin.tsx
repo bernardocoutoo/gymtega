@@ -56,7 +56,10 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
         <p className="muted">Abriu o link pelo WhatsApp ou Instagram? Abra no Safari ou no Chrome.</p>
       </section>
       )}
-      <video ref={video} hidden={error !== ''} className="photo" autoPlay muted playsInline onLoadedMetadata={() => setReady(true)} />
+      {/* a moldura já nasce quadrada; a imagem só aparece quando está rodando, sem pulo */}
+      <div className="viewfinder skeleton" hidden={error !== ''}>
+        <video ref={video} className={ready ? 'ready' : ''} autoPlay muted playsInline onPlaying={() => setReady(true)} />
+      </div>
       <div className="row" hidden={error !== ''}>
         <button onClick={() => setFacing(facing === 'user' ? 'environment' : 'user')}>Virar câmera</button>
         <button className="primary" disabled={!ready} onClick={async () => onPhoto(await toJpeg(video.current!))}>
