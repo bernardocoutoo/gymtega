@@ -17,14 +17,23 @@ import { message } from './ui.tsx';
 const tabs = { table: 'Tabela', feed: 'Feed', checkin: 'Check-in', profile: 'Perfil' } as const;
 type Tab = keyof typeof tabs;
 
+// aberto pelo toque numa notificação (?abrir=feed&checkin=12): lido uma vez e tirado da barra
+const launch = (() => {
+  const params = new URLSearchParams(location.search);
+  if (params.get('abrir') !== 'feed') return null;
+  history.replaceState(null, '', location.pathname + location.hash);
+  return { checkinId: Number(params.get('checkin')) || null };
+})();
+
 export function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [data, setData] = useState<Data | null>(null);
-  const [tab, setTab] = useState<Tab>('table');
+  const [tab, setTab] = useState<Tab>(launch ? 'feed' : 'table');
   const [error, setError] = useState('');
   const [back, setBack] = useState(false);
   const [section, setSection] = useState<Section | null>(null);
   const [celebration, setCelebration] = useState<{ point: boolean } | null>(null);
+  const [focus, setFocus] = useState<number | null>(launch?.checkinId ?? null);
 
   const reload = useCallback(async () => {
     try {
@@ -58,12 +67,29 @@ export function App() {
     if (signedIn) refreshPush().catch(() => {});
   }, [signedIn]);
 
+  // toque numa notificação com o app já aberto: vai para o feed, no post avisado
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== 'open-feed') return;
+      setBack(false);
+      setTab('feed');
+      setSection(null);
+      setFocus(event.data.checkinId ?? null);
+      window.scrollTo(0, 0);
+      void reload();
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [reload]);
+
   const go = (next: Tab) => {
     const order = Object.keys(tabs);
     if (next !== tab) setBack(order.indexOf(next) < order.indexOf(tab));
     else if (section) setBack(true);
     setTab(next);
     setSection(null);
+    setFocus(null);
     window.scrollTo(0, 0);
     void reload();
   };
@@ -97,7 +123,7 @@ export function App() {
         {/* a key refaz o elemento a cada aba, o que dispara a animação */}
         <div key={`${tab}-${section}`} className={back ? 'page back' : 'page'}>
           {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} />}
-          {tab === 'feed' && <Feed data={data} onChange={reload} />}
+          {tab === 'feed' && <Feed data={data} onChange={reload} focus={focus} onFocused={() => setFocus(null)} />}
           {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={(point) => { setCelebration({ point }); go('feed'); }} />}
           {tab === 'profile' && !section && <Profile data={data} season={season} onOpen={open} onChange={reload} />}
           {tab === 'profile' && section && (

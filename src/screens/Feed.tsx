@@ -8,12 +8,23 @@ const PAGE = 20;
 const PAGO = 'PAGO 💪🏽';
 const VAR = 'VAR 📺';
 
-export function Feed({ data, onChange }: { data: Data; onChange: () => Promise<void> }) {
+type Props = {
+  data: Data;
+  onChange: () => Promise<void>;
+  /** post a mostrar, vindo de uma notificação */
+  focus?: number | null;
+  onFocused?: () => void;
+};
+
+export function Feed({ data, onChange, focus = null, onFocused }: Props) {
   const [count, setCount] = useState(PAGE);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [flash, setFlash] = useState<number | null>(null);
 
-  const posts = [...data.checkins].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, count);
+  const sorted = [...data.checkins].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const focusIndex = focus === null ? -1 : sorted.findIndex((p) => p.id === focus);
+  const posts = sorted.slice(0, Math.max(count, focusIndex + 1));
   const missing = posts.map((p) => p.photoPath).filter((p) => !urls[p]);
   const missingKey = missing.join();
 
@@ -24,6 +35,15 @@ export function Feed({ data, onChange }: { data: Data; onChange: () => Promise<v
       (e) => setError(message(e)),
     );
   }, [missingKey]);
+
+  // o post pode ainda não ter chegado: espera os dados recarregarem e então rola até ele
+  useEffect(() => {
+    if (focusIndex < 0) return;
+    if (focusIndex >= count) setCount(focusIndex + 1);
+    document.getElementById(`checkin-${focus}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setFlash(focus);
+    onFocused?.();
+  }, [focus, focusIndex]);
 
   const member = (id: string) => data.members.find((m) => m.id === id);
   const names = (ids: string[]) => ids.map((id) => member(id)?.name).join(', ');
@@ -58,7 +78,12 @@ export function Feed({ data, onChange }: { data: Data; onChange: () => Promise<v
         const open = votingOpen(post) && post.userId !== data.meId;
         const mine = post.likes.includes(data.meId) ? 1 : post.dislikes.includes(data.meId) ? -1 : 0;
         return (
-          <article key={post.id} className={post.annulled ? 'annulled' : ''}>
+          <article
+            key={post.id}
+            id={`checkin-${post.id}`}
+            className={[post.annulled && 'annulled', post.id === flash && 'focused'].filter(Boolean).join(' ')}
+            onAnimationEnd={(e) => e.target === e.currentTarget && setFlash(null)}
+          >
             <header>
               <Avatar member={author} />
               <strong>{author.name}</strong>
