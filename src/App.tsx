@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useState } from 'react';
+import { backend } from './backend/index.ts';
+import { Auth } from './screens/Auth.tsx';
+import { Checkin } from './screens/Checkin.tsx';
+import { Feed } from './screens/Feed.tsx';
+import { Rules } from './screens/Rules.tsx';
+import { Season } from './screens/Season.tsx';
+import { Table } from './screens/Table.tsx';
+import type { Data } from './types.ts';
+import { message } from './ui.tsx';
+
+const tabs = { table: 'Tabela', feed: 'Feed', checkin: 'Check-in', rules: 'Regras', season: 'Temporada' } as const;
+type Tab = keyof typeof tabs;
+
+export function App() {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [data, setData] = useState<Data | null>(null);
+  const [tab, setTab] = useState<Tab>('table');
+  const [error, setError] = useState('');
+
+  const reload = useCallback(async () => {
+    try {
+      const ok = await backend.isSignedIn();
+      setSignedIn(ok);
+      setData(ok ? await backend.load() : null);
+      setError('');
+    } catch (e) {
+      setError(message(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+    // atualiza quando a pessoa volta para o app
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void reload();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [reload]);
+
+  const go = (next: Tab) => {
+    setTab(next);
+    window.scrollTo(0, 0);
+    void reload();
+  };
+
+  if (signedIn === false) return <Auth onDone={() => { setTab('table'); void reload(); }} />;
+
+  if (!data) {
+    return (
+      <main>
+        {error ? <p className="error">{error}</p> : <p className="muted">Carregando…</p>}
+        {error && <button className="primary" onClick={reload}>Tentar de novo</button>}
+      </main>
+    );
+  }
+
+  // temporada aberta ou, se não houver, a última encerrada
+  const season = data.seasons.find((s) => !s.closedAt) ?? data.seasons.at(-1);
+
+  return (
+    <>
+      <main>
+        {backend.demo && <p className="banner">Modo demonstração: os dados ficam só neste aparelho.</p>}
+        {error && <p className="error">{error}</p>}
+        {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} />}
+        {tab === 'feed' && <Feed data={data} onChange={reload} />}
+        {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={() => go('feed')} />}
+        {tab === 'rules' && <Rules />}
+        {tab === 'season' && <Season data={data} onChange={reload} />}
+      </main>
+      <nav>
+        {(Object.keys(tabs) as Tab[]).map((key) => (
+          <button key={key} className={key === tab ? 'on' : ''} aria-current={key === tab} onClick={() => go(key)}>
+            {tabs[key]}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}

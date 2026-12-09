@@ -1,0 +1,17 @@
+import type { Data } from '../types.ts';
+
+export type NewCheckin = { seasonId: number; activity: string; caption: string; photo: Blob };
+
+export type Backend = {
+  demo: boolean;
+  isSignedIn(): Promise<boolean>;
+  signUp(email: string, password: string, name: string, avatar: Blob | null): Promise<void>;
+  signIn(email: string, password: string): Promise<void>;
+  signOut(): Promise<void>;
+  load(): Promise<Data>;
+  photoUrls(paths: string[]): Promise<Record<string, string>>;
+  createCheckin(input: NewCheckin): Promise<void>;
+  vote(checkinId: number, value: 1 | -1 | 0): Promise<void>;
+  closeSeason(): Promise<void>;
+  openSeason(): Promise<void>;
+};

@@ -1,0 +1,122 @@
+import { createClient } from '@supabase/supabase-js';
+import type { Checkin, Data } from '../types.ts';
+import type { Backend } from './types.ts';
+
+const PAGE = 1000;
+
+const messages: Record<string, string> = {
+  'Invalid login credentials': 'E-mail ou senha incorretos.',
+  'User already registered': 'Esse e-mail já tem conta. Toque em "Já tenho conta".',
+};
+
+type Result = { data?: unknown; error: { message: string } | null };
+
+function check<R extends Result>(result: R): R['data'] {
+  if (result.error) throw new Error(messages[result.error.message] ?? result.error.message);
+  return result.data;
+}
+
+export function supabaseBackend(url: string, key: string): Backend {
+  const db = createClient(url, key);
+
+  const myId = async () => {
+    const session = (await db.auth.getSession()).data.session;
+    if (!session) throw new Error('Sua sessão expirou. Entre de novo.');
+    return session.user.id;
+  };
+
+  const upload = async (blob: Blob) => {
+    const path = `${await myId()}/${crypto.randomUUID()}.jpg`;
+    check(await db.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }));
+    return path;
+  };
+
+  const photoUrls = async (paths: string[]) => {
+    if (!paths.length) return {};
+    const signed = check(await db.storage.from('photos').createSignedUrls(paths, 60 * 60)) ?? [];
+    return Object.fromEntries(signed.map((s) => [s.path ?? '', s.signedUrl ?? '']));
+  };
+
+  const allCheckins = async () => {
+    const rows: any[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const page = check(await db.from('checkins_view').select('*').order('id').range(from, from + PAGE - 1)) ?? [];
+      rows.push(...page);
+      if (page.length < PAGE) return rows;
+    }
+  };
+
+  return {
+    demo: false,
+    async isSignedIn() {
+      const { data, error } = await db.auth.getSession();
+      check({ error });
+      return data.session !== null;
+    },
+    async signUp(email, password, name, avatar) {
+      const { data, error } = await db.auth.signUp({ email, password, options: { data: { name } } });
+      check({ error });
+      if (!data.session) throw new Error('Conta criada, mas a confirmação por e-mail está ligada no Supabase.');
+      if (avatar) {
+        const avatar_path = await upload(avatar);
+        check(await db.from('profiles').update({ avatar_path }).eq('id', await myId()));
+      }
+    },
+    async signIn(email, password) {
+      check(await db.auth.signInWithPassword({ email, password }));
+    },
+    async signOut() {
+      check(await db.auth.signOut());
+    },
+    async load(): Promise<Data> {
+      const meId = await myId();
+      const [profiles, seasons, checkins] = await Promise.all([
+        db.from('profiles').select('*').then(check),
+        db.from('seasons').select('*').order('number').then(check),
+        allCheckins(),
+      ]);
+      const avatars = await photoUrls((profiles ?? []).flatMap((p) => (p.avatar_path ? [p.avatar_path] : [])));
+      return {
+        meId,
+        members: (profiles ?? []).map((p) => ({
+          id: p.id,
+          name: p.name,
+          avatarUrl: avatars[p.avatar_path] ?? null,
+          isAdmin: p.is_admin,
+          createdAt: p.created_at,
+        })),
+        seasons: (seasons ?? []).map((s) => ({ id: s.id, number: s.number, startsOn: s.starts_on, closedAt: s.closed_at })),
+        checkins: checkins.map(
+          (c): Checkin => ({
+            id: c.id,
+            seasonId: c.season_id,
+            userId: c.user_id,
+            day: c.day,
+            createdAt: c.created_at,
+            activity: c.activity,
+            caption: c.caption,
+            photoPath: c.photo_path,
+            annulled: c.annulled,
+            needed: c.needed,
+            likes: c.likes,
+            dislikes: c.dislikes,
+          }),
+        ),
+      };
+    },
+    photoUrls,
+    async createCheckin({ seasonId, activity, caption, photo }) {
+      const photo_path = await upload(photo);
+      check(await db.from('checkins').insert({ season_id: seasonId, activity, caption, photo_path }));
+    },
+    async vote(checkinId, value) {
+      check(await db.rpc('vote', { p_checkin: checkinId, p_value: value }));
+    },
+    async closeSeason() {
+      check(await db.rpc('close_season'));
+    },
+    async openSeason() {
+      check(await db.rpc('open_season'));
+    },
+  };
+}
