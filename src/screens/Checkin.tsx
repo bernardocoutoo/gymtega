@@ -5,6 +5,7 @@ import { earnsPoint, today } from '../scoring.ts';
 import type { Data, Season } from '../types.ts';
 import { message, shortDate } from '../ui.tsx';
 import { Celebration } from './Celebration.tsx';
+import { DoneToday } from './DoneToday.tsx';
 
 const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
 
@@ -74,10 +75,19 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
     ? 'A temporada está encerrada. Aguarde a próxima.'
     : today() < season.startsOn
       ? `A temporada começa em ${shortDate(season.startsOn)}.`
-      : done ? 'Check-in de hoje feito. Volte amanhã.' : '';
+      : '';
 
   // vem antes do bloqueio: se os dados recarregarem, a animação continua
   if (celebration) return <Celebration point={celebration.point} onDone={onDone} />;
+
+  if (done && !season.closedAt) {
+    return (
+      <>
+        <h1>Check-in de hoje</h1>
+        <DoneToday day={today()} honor={!earnsPoint(data.checkins, data.meId, season.id, today())} />
+      </>
+    );
+  }
 
   if (blocked) {
     return (

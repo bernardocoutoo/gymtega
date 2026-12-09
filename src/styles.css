@@ -133,3 +133,10 @@ nav button { display: flex; flex-direction: column; align-items: center; gap: 2p
 .stat strong { font-size: 22px; color: var(--highlight); }
 button.item { display: flex; justify-content: space-between; text-align: left; }
 button.back-link { align-self: flex-start; padding-left: 0; }
+
+.done { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; min-height: 55vh; }
+.done svg { width: 120px; height: 120px; fill: var(--highlight); }
+.done .line { fill: none; stroke: var(--highlight); stroke-linecap: round; }
+.done .cut { stroke: var(--bg); stroke-linecap: round; }
+.done .hole { fill: var(--bg); }
+.done strong { font-size: 24px; color: var(--highlight); }
