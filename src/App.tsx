@@ -10,7 +10,7 @@ import { Season } from './screens/Season.tsx';
 import { Skeleton } from './screens/Skeleton.tsx';
 import { Table } from './screens/Table.tsx';
 import { Icon } from './icons.tsx';
-import { refreshPush } from './push.ts';
+import { disablePush, refreshPush } from './push.ts';
 import type { Data } from './types.ts';
 import { message } from './ui.tsx';
 
@@ -28,9 +28,16 @@ export function App() {
 
   const reload = useCallback(async () => {
     try {
-      const ok = await backend.isSignedIn();
+      let ok = await backend.isSignedIn();
+      const loaded = ok ? await backend.load() : null;
+      // conta apagada com o celular ainda logado: sai e volta para o login
+      if (loaded && !loaded.members.some((m) => m.id === loaded.meId)) {
+        await disablePush().catch(() => {});
+        await backend.signOut().catch(() => {});
+        ok = false;
+      }
       setSignedIn(ok);
-      setData(ok ? await backend.load() : null);
+      setData(ok ? loaded : null);
       setError('');
     } catch (e) {
       setError(message(e));
