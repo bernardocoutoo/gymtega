@@ -4,7 +4,6 @@ import { toJpeg } from '../image.ts';
 import { earnsPoint, today } from '../scoring.ts';
 import type { Data, Season } from '../types.ts';
 import { message, shortDate } from '../ui.tsx';
-import { Celebration } from './Celebration.tsx';
 import { DoneToday } from './DoneToday.tsx';
 
 const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
@@ -68,7 +67,7 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
   );
 }
 
-export function Checkin({ data, season, onDone }: { data: Data; season: Season; onDone: () => void }) {
+export function Checkin({ data, season, onDone }: { data: Data; season: Season; onDone: (point: boolean) => void }) {
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [activity, setActivity] = useState(activities[0]);
   const [other, setOther] = useState('');
@@ -76,7 +75,6 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [celebration, setCelebration] = useState<{ point: boolean } | null>(null);
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
@@ -88,9 +86,6 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
     : today() < season.startsOn
       ? `A temporada começa em ${shortDate(season.startsOn)}.`
       : '';
-
-  // vem antes do bloqueio: se os dados recarregarem, a animação continua
-  if (celebration) return <Celebration point={celebration.point} onDone={onDone} />;
 
   if (done && !season.closedAt) {
     return (
@@ -139,7 +134,7 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
     const point = earnsPoint(data.checkins, data.meId, season.id, today());
     try {
       await backend.createCheckin({ seasonId: season.id, activity: name, caption: caption.trim(), photo: photo.blob });
-      setCelebration({ point });
+      onDone(point);
     } catch (e) {
       setError(message(e));
       setBusy(false);

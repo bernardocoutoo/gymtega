@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { backend } from './backend/index.ts';
 import { Auth } from './screens/Auth.tsx';
 import { Checkin } from './screens/Checkin.tsx';
+import { Celebration } from './screens/Celebration.tsx';
 import { Feed } from './screens/Feed.tsx';
 import { Profile, type Section } from './screens/Profile.tsx';
 import { Rules } from './screens/Rules.tsx';
@@ -23,6 +24,7 @@ export function App() {
   const [error, setError] = useState('');
   const [back, setBack] = useState(false);
   const [section, setSection] = useState<Section | null>(null);
+  const [celebration, setCelebration] = useState<{ point: boolean } | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -89,7 +91,7 @@ export function App() {
         <div key={`${tab}-${section}`} className={back ? 'page back' : 'page'}>
           {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} />}
           {tab === 'feed' && <Feed data={data} onChange={reload} />}
-          {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={() => go('feed')} />}
+          {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={(point) => { setCelebration({ point }); go('feed'); }} />}
           {tab === 'profile' && !section && <Profile data={data} season={season} onOpen={open} onChange={reload} />}
           {tab === 'profile' && section && (
             <>
@@ -99,6 +101,7 @@ export function App() {
           )}
         </div>
       </main>
+      {celebration && <Celebration point={celebration.point} onDone={() => setCelebration(null)} />}
       <nav>
         {(Object.keys(tabs) as Tab[]).map((key) => (
           <button key={key} className={key === tab ? 'on' : ''} aria-current={key === tab} onClick={() => go(key)}>

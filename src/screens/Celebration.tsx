@@ -1,32 +1,28 @@
 import { useEffect } from 'react';
 
-// [x, y, largura, altura, animação, atraso] na mesma grade do ícone
-const pieces = [
-  [10, 48, 80, 4, 'skewer', 0],
-  [18, 34, 8, 32, 'from-left', 0.3],
-  [32, 41, 10, 18, 'from-right', 0.55],
-  [45, 41, 10, 18, 'from-right', 0.75],
-  [58, 41, 10, 18, 'from-right', 0.95],
-  [74, 34, 8, 32, 'from-right', 1.15],
-] as const;
+const pieces = ['bar', 'guard g1', 'meat m1', 'meat m2', 'meat m3', 'guard g2'];
+const sparks = Array.from({ length: 10 }, (_, i) => i * 36 + 10);
 
-/** Espeto montando depois do check-in. Some sozinho ou com um toque. */
+/** Espeto montando por cima do Feed; no fim sobe como cortina. Um toque pula. */
 export function Celebration({ point, onDone }: { point: boolean; onDone: () => void }) {
   useEffect(() => {
-    const timer = setTimeout(onDone, 2800);
+    const timer = setTimeout(onDone, 3300); // espera a cortina terminar de subir
     return () => clearTimeout(timer);
   }, []);
 
+  // elementos HTML (e não SVG), que animam igual em qualquer celular
   return (
     <button className="celebration" onClick={onDone}>
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <g transform="rotate(-35 50 50)">
-          {pieces.map(([x, y, width, height, name, delay]) => (
-            <rect key={x} className={name} style={{ animationDelay: `${delay}s` }} x={x} y={y} width={width} height={height} rx="3" />
-          ))}
-        </g>
-      </svg>
-      <span role="status">
+      <span className="stage" aria-hidden="true">
+        <span className="ring" />
+        {sparks.map((angle) => (
+          <span key={angle} className="spark" style={{ ['--angle' as string]: `${angle}deg` }} />
+        ))}
+        <span className="skewer">
+          {pieces.map((piece) => <span key={piece} className={piece} />)}
+        </span>
+      </span>
+      <span className="words" role="status">
         <strong>{point ? '+1 ponto' : 'Semana completa'}</strong>
         {point ? 'Treino no espeto' : 'Esse foi pela honra'}
       </span>
