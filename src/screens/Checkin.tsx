@@ -9,92 +9,6 @@ import { PreSeason } from './PreSeason.tsx';
 
 const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
 
-/** Câmera ao vivo. A galeria é oferecida logo abaixo, no Checkin. */
-function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () => void; onPhoto: (photo: Blob) => void }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const preview = useRef<HTMLCanvasElement>(null);
-  const [facing, setFacing] = useState<'user' | 'environment'>('user');
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let stream: MediaStream | null = null;
-    let cancelled = false;
-    let frame = 0;
-    let dimensions = '';
-    let since = 0;
-    // O iPhone mostra o vídeo inteiro por um instante antes de recortar.
-    // Por isso a prévia é desenhada aqui, já com o quadrado do centro.
-    const draw = () => {
-      frame = requestAnimationFrame(draw);
-      const v = video.current;
-      const c = preview.current;
-      if (!v || !c || v.readyState < 2 || !v.videoWidth) return;
-      const side = Math.min(v.videoWidth, v.videoHeight);
-      const size = Math.min(side, 1080);
-      if (c.width !== size) c.width = c.height = size;
-      c.getContext('2d')!.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, size, size);
-      // ao ligar, o iPhone entrega a imagem com faixas dos lados: só mostra depois que estabiliza
-      const now = `${v.videoWidth}x${v.videoHeight}`;
-      if (now !== dimensions) [dimensions, since] = [now, performance.now()];
-      if (performance.now() - since > 900) setReady(true);
-    };
-    const stop = (s: MediaStream) => s.getTracks().forEach((t) => t.stop());
-    setReady(false);
-    setError('');
-    (async () => {
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({
-          // sem pedir resolução, o celular costuma entregar uma imagem pequena
-          video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } },
-          audio: false,
-        });
-        if (cancelled) return stop(s);
-        stream = s;
-        video.current!.srcObject = s;
-        draw();
-      } catch (e) {
-        if (cancelled) return;
-        const denied = e instanceof DOMException && e.name === 'NotAllowedError';
-        setError(denied ? 'A câmera está sem permissão.' : 'Não consegui abrir a câmera.');
-      }
-    })();
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(frame);
-      if (stream) stop(stream);
-      if (video.current) video.current.srcObject = null;
-    };
-  }, [facing, attempt]);
-
-  // o vídeo fica sempre montado (só escondido), para a nova tentativa ter onde ligar a câmera
-  return (
-    <>
-      {error && (
-      <section>
-        <p className="error">{error}</p>
-        <button className="primary" onClick={onRetry}>Permitir câmera</button>
-        <p className="muted">Não apareceu o pedido? Libere na mão:</p>
-        <p className="muted"><strong>iPhone:</strong> Ajustes → Apps → Safari → Câmera → Permitir. Depois feche o app e abra de novo.</p>
-        <p className="muted"><strong>Samsung:</strong> Chrome → ⋮ → Configurações → Configurações do site → Câmera.</p>
-        <p className="muted">Abriu o link pelo WhatsApp ou Instagram? Abra no Safari ou no Chrome.</p>
-      </section>
-      )}
-      {/* o vídeo fica invisível: quem aparece é o canvas */}
-      <div className="viewfinder skeleton" hidden={error !== ''}>
-        <video ref={video} autoPlay muted playsInline />
-        <canvas ref={preview} className={ready ? 'ready' : ''} />
-      </div>
-      <div className="row" hidden={error !== ''}>
-        <button onClick={() => setFacing(facing === 'user' ? 'environment' : 'user')}>Virar câmera</button>
-        <button className="primary" disabled={!ready} onClick={async () => onPhoto(await toJpeg(video.current!))}>
-          Tirar foto
-        </button>
-      </div>
-    </>
-  );
-}
-
 export function Checkin({ data, season, onDone }: { data: Data; season: Season; onDone: (point: boolean) => void }) {
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [activity, setActivity] = useState(activities[0]);
@@ -102,7 +16,7 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
+  const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
@@ -146,9 +60,8 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
 
   async function publish() {
     if (!photo) {
-      // sem foto: volta para a câmera e pede a permissão de novo
-      setAttempt((n) => n + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // ainda dentro do toque no botão: o celular deixa abrir o seletor de foto
+      picker.current?.click();
       return setError('Falta a foto: tire na hora ou escolha da galeria.');
     }
     if (!name) return setError('Escreva qual foi a atividade.');
@@ -173,20 +86,20 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
           <button onClick={() => setPhoto(null)}>Trocar foto</button>
         </>
       ) : (
-        <>
-          <Camera attempt={attempt} onRetry={() => setAttempt((n) => n + 1)} onPhoto={usePhoto} />
-          <label className="file gallery">
-            Escolher da galeria
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => {
-                void pickPhoto(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-          </label>
-        </>
+        // sem "capture": o próprio celular oferece tirar a foto ou escolher da galeria
+        <label className="file upload">
+          <strong>Adicionar foto</strong>
+          <span>Tire na hora ou escolha da galeria</span>
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              void pickPhoto(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </label>
       )}
       <div className="chips">
         {activities.map((a) => (

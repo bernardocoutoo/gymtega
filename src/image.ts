@@ -1,7 +1,6 @@
 /** Recorta o quadrado do centro (a mesma área que a tela mostra), reduz e vira JPEG. */
-export function toJpeg(source: HTMLVideoElement | ImageBitmap, max = 1440): Promise<Blob> {
-  const width = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
-  const height = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
+export function toJpeg(source: ImageBitmap, max = 1440): Promise<Blob> {
+  const { width, height } = source;
   const side = Math.min(width, height);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = Math.min(side, max);
