@@ -122,3 +122,14 @@ button.celebration {
 @media (prefers-reduced-motion: reduce) {
   .celebration rect, .celebration span { animation: none; }
 }
+
+nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.profile { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.profile .avatar { width: 96px; height: 96px; font-size: 36px; background: var(--card); }
+.profile .file { background: none; color: var(--highlight); }
+.stat { flex: 1; align-items: center; gap: 0; }
+.stat strong { font-size: 22px; color: var(--highlight); }
+button.item { display: flex; justify-content: space-between; text-align: left; }
+button.back-link { align-self: flex-start; padding-left: 0; }

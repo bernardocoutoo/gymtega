@@ -126,6 +126,14 @@ export function demoBackend(): Backend {
       if (value === -1) c.dislikes.push(s.meId!);
       write(s);
     },
+    async updateProfile({ name, avatar }) {
+      const url = avatar ? await toDataUrl(avatar) : null;
+      const s = read();
+      const me = s.members.find((m) => m.id === s.meId);
+      if (me && name) me.name = name;
+      if (me && url) me.avatarUrl = url;
+      write(s);
+    },
     async savePush() {},
     async removePush() {},
     async closeSeason() {

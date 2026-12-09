@@ -116,6 +116,10 @@ export function supabaseBackend(url: string, key: string): Backend {
     async vote(checkinId, value) {
       check(await db.rpc('vote', { p_checkin: checkinId, p_value: value }));
     },
+    async updateProfile({ name, avatar }) {
+      const changes = { ...(name && { name }), ...(avatar && { avatar_path: await upload(avatar) }) };
+      check(await db.from('profiles').update(changes).eq('id', await myId()));
+    },
     async savePush({ endpoint, keys }) {
       check(await db.rpc('save_push', { p_endpoint: endpoint, p_p256dh: keys?.p256dh, p_auth: keys?.auth }));
     },

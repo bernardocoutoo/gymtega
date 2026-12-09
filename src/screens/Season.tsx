@@ -2,9 +2,7 @@ import { useState } from 'react';
 import { backend } from '../backend/index.ts';
 import { isFinal, ranking } from '../scoring.ts';
 import type { Data } from '../types.ts';
-import { disablePush } from '../push.ts';
 import { message, shortDate } from '../ui.tsx';
-import { Notifications } from './Notifications.tsx';
 
 export function Season({ data, onChange }: { data: Data; onChange: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false);
@@ -69,20 +67,6 @@ export function Season({ data, onChange }: { data: Data; onChange: () => Promise
           </section>
         );
       })}
-
-      <h2>Notificações</h2>
-      <Notifications />
-
-      <button
-        className="link"
-        onClick={() => run(async () => {
-          // quem sai da conta para de receber avisos neste aparelho
-          await disablePush().catch(() => {});
-          await backend.signOut();
-        })}
-      >
-        Sair da conta
-      </button>
     </>
   );
 }

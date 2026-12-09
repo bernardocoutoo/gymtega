@@ -3,15 +3,17 @@ import { backend } from './backend/index.ts';
 import { Auth } from './screens/Auth.tsx';
 import { Checkin } from './screens/Checkin.tsx';
 import { Feed } from './screens/Feed.tsx';
+import { Profile, type Section } from './screens/Profile.tsx';
 import { Rules } from './screens/Rules.tsx';
 import { Season } from './screens/Season.tsx';
 import { Skeleton } from './screens/Skeleton.tsx';
 import { Table } from './screens/Table.tsx';
+import { Icon } from './icons.tsx';
 import { refreshPush } from './push.ts';
 import type { Data } from './types.ts';
 import { message } from './ui.tsx';
 
-const tabs = { table: 'Tabela', feed: 'Feed', checkin: 'Check-in', rules: 'Regras', season: 'Temporada' } as const;
+const tabs = { table: 'Tabela', feed: 'Feed', checkin: 'Check-in', profile: 'Perfil' } as const;
 type Tab = keyof typeof tabs;
 
 export function App() {
@@ -20,6 +22,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>('table');
   const [error, setError] = useState('');
   const [back, setBack] = useState(false);
+  const [section, setSection] = useState<Section | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -49,12 +52,20 @@ export function App() {
   const go = (next: Tab) => {
     const order = Object.keys(tabs);
     if (next !== tab) setBack(order.indexOf(next) < order.indexOf(tab));
+    else if (section) setBack(true);
     setTab(next);
+    setSection(null);
     window.scrollTo(0, 0);
     void reload();
   };
 
-  if (signedIn === false) return <Auth onDone={() => { setTab('table'); void reload(); }} />;
+  const open = (next: Section | null) => {
+    setBack(next === null);
+    setSection(next);
+    window.scrollTo(0, 0);
+  };
+
+  if (signedIn === false) return <Auth onDone={() => { setTab('table'); setSection(null); void reload(); }} />;
 
   if (!data) {
     if (!error) return <Skeleton />;
@@ -75,17 +86,23 @@ export function App() {
         {backend.demo && <p className="banner">Modo demonstração: os dados ficam só neste aparelho.</p>}
         {error && <p className="error">{error}</p>}
         {/* a key refaz o elemento a cada aba, o que dispara a animação */}
-        <div key={tab} className={back ? 'page back' : 'page'}>
+        <div key={`${tab}-${section}`} className={back ? 'page back' : 'page'}>
           {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} />}
           {tab === 'feed' && <Feed data={data} onChange={reload} />}
           {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={() => go('feed')} />}
-          {tab === 'rules' && <Rules />}
-          {tab === 'season' && <Season data={data} onChange={reload} />}
+          {tab === 'profile' && !section && <Profile data={data} season={season} onOpen={open} onChange={reload} />}
+          {tab === 'profile' && section && (
+            <>
+              <button className="link back-link" onClick={() => open(null)}>‹ Perfil</button>
+              {section === 'rules' ? <Rules /> : <Season data={data} onChange={reload} />}
+            </>
+          )}
         </div>
       </main>
       <nav>
         {(Object.keys(tabs) as Tab[]).map((key) => (
           <button key={key} className={key === tab ? 'on' : ''} aria-current={key === tab} onClick={() => go(key)}>
+            <Icon name={key} />
             {tabs[key]}
           </button>
         ))}
