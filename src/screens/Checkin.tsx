@@ -4,6 +4,7 @@ import { toJpeg } from '../image.ts';
 import { earnsPoint, today } from '../scoring.ts';
 import type { Data, Season } from '../types.ts';
 import { message, shortDate } from '../ui.tsx';
+import { VERSION } from '../version.ts';
 import { DoneToday } from './DoneToday.tsx';
 
 const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
@@ -20,6 +21,8 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
     let stream: MediaStream | null = null;
     let cancelled = false;
     let frame = 0;
+    let dimensions = '';
+    let since = 0;
     // O iPhone mostra o vídeo inteiro por um instante antes de recortar.
     // Por isso a prévia é desenhada aqui, já com o quadrado do centro.
     const draw = () => {
@@ -31,7 +34,10 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
       const size = Math.min(side, 1080);
       if (c.width !== size) c.width = c.height = size;
       c.getContext('2d')!.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, size, size);
-      setReady(true);
+      // ao ligar, o iPhone entrega a imagem com faixas dos lados: só mostra depois que estabiliza
+      const now = `${v.videoWidth}x${v.videoHeight}`;
+      if (now !== dimensions) [dimensions, since] = [now, performance.now()];
+      if (performance.now() - since > 900) setReady(true);
     };
     const stop = (s: MediaStream) => s.getTracks().forEach((t) => t.stop());
     setReady(false);
@@ -77,6 +83,7 @@ function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () =>
       {/* o vídeo fica invisível: quem aparece é o canvas */}
       <div className="viewfinder skeleton" hidden={error !== ''}>
         <video ref={video} autoPlay muted playsInline />
+        <span className="muted">Abrindo câmera… {VERSION}</span>
         <canvas ref={preview} className={ready ? 'ready' : ''} />
       </div>
       <div className="row" hidden={error !== ''}>

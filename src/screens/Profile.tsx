@@ -5,6 +5,7 @@ import { disablePush } from '../push.ts';
 import { ranking } from '../scoring.ts';
 import type { Data, Season } from '../types.ts';
 import { Avatar, message } from '../ui.tsx';
+import { VERSION } from '../version.ts';
 import { Notifications } from './Notifications.tsx';
 
 export type Section = 'rules' | 'season';
@@ -83,6 +84,7 @@ export function Profile({ data, season, onOpen, onChange }: Props) {
       >
         Sair da conta
       </button>
+      <p className="muted version">gymtega {VERSION}</p>
     </>
   );
 }
