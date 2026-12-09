@@ -25,8 +25,9 @@ export function supabaseBackend(url: string, key: string): Backend {
     return session.user.id;
   };
 
-  const upload = async (blob: Blob) => {
-    const path = `${await myId()}/${crypto.randomUUID()}.jpg`;
+  // quem ainda espera aprovação só pode enviar a foto do cadastro, com esse nome
+  const upload = async (blob: Blob, name: string = crypto.randomUUID()) => {
+    const path = `${await myId()}/${name}.jpg`;
     check(await db.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }));
     return path;
   };
@@ -58,7 +59,7 @@ export function supabaseBackend(url: string, key: string): Backend {
       check({ error });
       if (!data.session) throw new Error('Conta criada, mas a confirmação por e-mail está ligada no Supabase.');
       if (avatar) {
-        const avatar_path = await upload(avatar);
+        const avatar_path = await upload(avatar, 'cadastro');
         check(await db.from('profiles').update({ avatar_path }).eq('id', await myId()));
       }
     },
@@ -76,15 +77,20 @@ export function supabaseBackend(url: string, key: string): Backend {
         allCheckins(),
       ]);
       const avatars = await photoUrls((profiles ?? []).flatMap((p) => (p.avatar_path ? [p.avatar_path] : [])));
+      const member = (p: any, since: string) => ({
+        id: p.id,
+        name: p.name,
+        avatarUrl: avatars[p.avatar_path] ?? null,
+        isAdmin: p.is_admin,
+        createdAt: since,
+      });
+      const me = (profiles ?? []).find((p) => p.id === meId);
       return {
         meId,
-        members: (profiles ?? []).map((p) => ({
-          id: p.id,
-          name: p.name,
-          avatarUrl: avatars[p.avatar_path] ?? null,
-          isAdmin: p.is_admin,
-          createdAt: p.created_at,
-        })),
+        waiting: !!me && !me.approved_at,
+        // conta no grupo a partir da aprovação
+        members: (profiles ?? []).filter((p) => p.approved_at).map((p) => member(p, p.approved_at)),
+        pending: (profiles ?? []).filter((p) => !p.approved_at && p.id !== meId).map((p) => member(p, p.created_at)),
         seasons: (seasons ?? []).map((s) => ({ id: s.id, number: s.number, startsOn: s.starts_on, closedAt: s.closed_at })),
         checkins: checkins.map(
           (c): Checkin => ({
@@ -131,6 +137,12 @@ export function supabaseBackend(url: string, key: string): Backend {
     },
     async openSeason() {
       check(await db.rpc('open_season'));
+    },
+    async approveMember(userId) {
+      check(await db.rpc('approve_member', { p_user: userId }));
+    },
+    async rejectMember(userId) {
+      check(await db.rpc('reject_member', { p_user: userId }));
     },
   };
 }

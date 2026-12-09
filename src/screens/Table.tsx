@@ -3,7 +3,10 @@ import type { Data, Season } from '../types.ts';
 import { Avatar, shortDate } from '../ui.tsx';
 import { Notifications } from './Notifications.tsx';
 
-export function Table({ data, season, onCheckin }: { data: Data; season: Season; onCheckin: () => void }) {
+type Props = { data: Data; season: Season; onCheckin: () => void; onPending: () => void };
+
+export function Table({ data, season, onCheckin, onPending }: Props) {
+  const waiting = data.pending.length;
   const rows = ranking(data.members, data.checkins, season);
   const started = rows.some((r) => r.points > 0) && rows.length > 1;
   const week = weekOf(today());
@@ -21,6 +24,11 @@ export function Table({ data, season, onCheckin }: { data: Data; season: Season;
     <>
       <h1>Tabela</h1>
       <p className="muted">Temporada {season.number} · {status}</p>
+      {waiting > 0 && (
+        <button className="item" onClick={onPending}>
+          {waiting === 1 ? '1 pessoa quer' : `${waiting} pessoas querem`} entrar no grupo <span>›</span>
+        </button>
+      )}
       {!season.closedAt && <p className="muted">Sua semana: {Math.min(myDays, WEEKLY_CAP)} de {WEEKLY_CAP} pontos</p>}
       <ol className="ranking">
         {rows.map((row, i) => {

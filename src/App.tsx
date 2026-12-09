@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { backend } from './backend/index.ts';
+import { Approvals } from './screens/Approvals.tsx';
 import { Auth } from './screens/Auth.tsx';
 import { Checkin } from './screens/Checkin.tsx';
 import { Celebration } from './screens/Celebration.tsx';
@@ -9,6 +10,7 @@ import { Rules } from './screens/Rules.tsx';
 import { Season } from './screens/Season.tsx';
 import { Skeleton } from './screens/Skeleton.tsx';
 import { Table } from './screens/Table.tsx';
+import { Waiting } from './screens/Waiting.tsx';
 import { Icon } from './icons.tsx';
 import { disablePush, refreshPush } from './push.ts';
 import type { Data } from './types.ts';
@@ -31,7 +33,7 @@ export function App() {
       let ok = await backend.isSignedIn();
       const loaded = ok ? await backend.load() : null;
       // conta apagada com o celular ainda logado: sai e volta para o login
-      if (loaded && !loaded.members.some((m) => m.id === loaded.meId)) {
+      if (loaded && !loaded.waiting && !loaded.members.some((m) => m.id === loaded.meId)) {
         await disablePush().catch(() => {});
         await backend.signOut().catch(() => {});
         ok = false;
@@ -54,9 +56,11 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [reload]);
 
+  // avisos só para quem já está no grupo
+  const member = signedIn === true && data !== null && !data.waiting;
   useEffect(() => {
-    if (signedIn) refreshPush().catch(() => {});
-  }, [signedIn]);
+    if (member) refreshPush().catch(() => {});
+  }, [member]);
 
   const go = (next: Tab) => {
     const order = Object.keys(tabs);
@@ -75,6 +79,8 @@ export function App() {
   };
 
   if (signedIn === false) return <Auth onDone={() => { setTab('table'); setSection(null); void reload(); }} />;
+
+  if (data?.waiting) return <Waiting onCheck={reload} />;
 
   if (!data) {
     if (!error) return <Skeleton />;
@@ -96,14 +102,23 @@ export function App() {
         {error && <p className="error">{error}</p>}
         {/* a key refaz o elemento a cada aba, o que dispara a animação */}
         <div key={`${tab}-${section}`} className={back ? 'page back' : 'page'}>
-          {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} />}
+          {tab === 'table' && season && (
+            <Table
+              data={data}
+              season={season}
+              onCheckin={() => go('checkin')}
+              onPending={() => { setBack(false); setTab('profile'); setSection('approvals'); window.scrollTo(0, 0); }}
+            />
+          )}
           {tab === 'feed' && <Feed data={data} onChange={reload} />}
           {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={(point) => { setCelebration({ point }); go('feed'); }} />}
           {tab === 'profile' && !section && <Profile data={data} season={season} onOpen={open} onChange={reload} />}
           {tab === 'profile' && section && (
             <>
               <button className="link back-link" onClick={() => open(null)}>‹ Perfil</button>
-              {section === 'rules' ? <Rules /> : <Season data={data} onChange={reload} />}
+              {section === 'rules' && <Rules />}
+              {section === 'season' && <Season data={data} onChange={reload} />}
+              {section === 'approvals' && <Approvals data={data} onChange={reload} />}
             </>
           )}
         </div>

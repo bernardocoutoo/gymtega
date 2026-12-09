@@ -25,9 +25,19 @@ Sem o arquivo `.env`, o app abre em **modo demonstração** (dados só no navega
 Crie sua conta no app e depois rode no SQL Editor, trocando o e-mail:
 
 ```sql
-update public.profiles set is_admin = true
+update public.profiles set is_admin = true, approved_at = now()
 where id = (select id from auth.users where email = 'SEU-EMAIL');
 ```
+
+## Aprovação de participantes
+
+Quem cria conta fica na tela "Quase lá!" até a admin aprovar. Até lá não vê a tabela, o feed,
+as fotos nem os perfis do grupo, e não faz check-in nem vota.
+
+1. No SQL Editor, rode `supabase/aprovacao.sql` (depois de `schema.sql` e `notificacoes.sql`).
+   Quem já tinha conta continua dentro.
+2. A admin aprova ou recusa em **Perfil → Novos participantes**. A tabela avisa quando tem alguém esperando.
+   Recusar apaga a conta; a pessoa pode criar outra depois.
 
 ## 3. GitHub Pages
 

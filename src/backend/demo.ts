@@ -6,6 +6,7 @@ import type { Backend } from './types.ts';
 type Stored = {
   meId: string | null;
   members: Member[];
+  pending?: Member[];
   seasons: Season[];
   checkins: Checkin[];
   photos: Record<string, string>;
@@ -42,8 +43,10 @@ function seed(): Stored {
       caption: '', photoPath: 'sample', annulled: false, needed: 3, likes: [], dislikes: [],
     };
   });
+  // alguém esperando aprovação, para testar a tela da admin
+  const pending = [{ id: 'fe', name: 'Fê', avatarUrl: null, isAdmin: false, createdAt: new Date().toISOString() }];
   return {
-    meId: null, members, checkins,
+    meId: null, members, pending, checkins,
     seasons: [{ id: 1, number: 1, startsOn, closedAt: null }],
     photos: { sample: placeholder('foto de exemplo') },
   };
@@ -88,7 +91,9 @@ export function demoBackend(): Backend {
       const s = read();
       return {
         meId: s.meId ?? '',
+        waiting: false,
         members: s.members,
+        pending: s.pending ?? [],
         seasons: s.seasons,
         checkins: s.checkins.map((c) => ({ ...c, ...annulment(c.createdAt, c.dislikes.length, s.members) })),
       };
@@ -147,6 +152,18 @@ export function demoBackend(): Backend {
       if (open(s)) return;
       const number = Math.max(0, ...s.seasons.map((x) => x.number)) + 1;
       s.seasons.push({ id: number, number, startsOn: today(), closedAt: null });
+      write(s);
+    },
+    async approveMember(userId) {
+      const s = read();
+      const person = s.pending?.find((m) => m.id === userId);
+      if (person) s.members.push({ ...person, createdAt: new Date().toISOString() });
+      s.pending = (s.pending ?? []).filter((m) => m.id !== userId);
+      write(s);
+    },
+    async rejectMember(userId) {
+      const s = read();
+      s.pending = (s.pending ?? []).filter((m) => m.id !== userId);
       write(s);
     },
   };
