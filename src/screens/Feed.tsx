@@ -42,7 +42,16 @@ export function Feed({ data, onChange }: { data: Data; onChange: () => Promise<v
     <>
       <h1>Feed</h1>
       {error && <p className="error">{error}</p>}
-      {!posts.length && <p className="muted">O primeiro check-in aparece aqui.</p>}
+      {!posts.length && (
+        <div className="done">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M62 14a38 38 0 1 0 24 54 32 32 0 0 1-24-54z" />
+            <path className="line" strokeWidth="5" strokeLinejoin="round" d="M68 22h14L68 38h14" />
+          </svg>
+          <strong>Tá todo mundo dormindo?</strong>
+          <span className="muted">Poste o primeiro treino e acorde a galera.</span>
+        </div>
+      )}
       {posts.map((post) => {
         const author = member(post.userId);
         if (!author) return null;
