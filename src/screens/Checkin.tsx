@@ -22,7 +22,11 @@ function Camera({ onPhoto }: { onPhoto: (photo: Blob) => void }) {
     setError('');
     (async () => {
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
+        const s = await navigator.mediaDevices.getUserMedia({
+          // sem pedir resolução, o celular costuma entregar uma imagem pequena
+          video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } },
+          audio: false,
+        });
         if (cancelled) return stop(s);
         stream = s;
         video.current!.srcObject = s;
