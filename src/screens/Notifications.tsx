@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { disablePush, enablePush, isPushOn, pushSupported } from '../push.ts';
 import { message } from '../ui.tsx';
 
-/** Com `onlyWhenOff`, some depois de ativado: é o convite que aparece na tabela. */
-export function Notifications({ onlyWhenOff = false }: { onlyWhenOff?: boolean }) {
+export function Notifications() {
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -12,7 +11,7 @@ export function Notifications({ onlyWhenOff = false }: { onlyWhenOff?: boolean }
     isPushOn().then(setOn, () => setOn(false));
   }, []);
 
-  if (on === null || (onlyWhenOff && (on || !pushSupported))) return null;
+  if (on === null) return null;
 
   if (!pushSupported) {
     return (

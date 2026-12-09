@@ -1,7 +1,6 @@
 import { isFinal, ranking, today, WEEKLY_CAP, weekOf } from '../scoring.ts';
 import type { Data, Season } from '../types.ts';
 import { Avatar, shortDate } from '../ui.tsx';
-import { Notifications } from './Notifications.tsx';
 
 export function Table({ data, season, onCheckin }: { data: Data; season: Season; onCheckin: () => void }) {
   const rows = ranking(data.members, data.checkins, season);
@@ -41,7 +40,6 @@ export function Table({ data, season, onCheckin }: { data: Data; season: Season;
         })}
       </ol>
       {!season.closedAt && <button className="primary" onClick={onCheckin}>Fazer check-in</button>}
-      <Notifications onlyWhenOff />
     </>
   );
 }
