@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { backend } from './backend/index.ts';
 import { Auth } from './screens/Auth.tsx';
 import { Checkin } from './screens/Checkin.tsx';
@@ -19,6 +18,7 @@ export function App() {
   const [data, setData] = useState<Data | null>(null);
   const [tab, setTab] = useState<Tab>('table');
   const [error, setError] = useState('');
+  const [back, setBack] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -42,28 +42,11 @@ export function App() {
   }, [reload]);
 
   const go = (next: Tab) => {
-    const show = () => {
-      setTab(next);
-      window.scrollTo(0, 0);
-    };
     const order = Object.keys(tabs);
-    const root = document.documentElement;
-    root.dataset.direction = order.indexOf(next) < order.indexOf(tab) ? 'back' : 'forward';
-
-    // aparelhos antigos não têm essa API e ficam com a animação simples do CSS
-    if (next === tab || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      show();
-      void reload();
-      return;
-    }
-    root.dataset.moving = '';
-    const transition = document.startViewTransition(() => flushSync(show));
-    // a animação é cancelada se o app for para o fundo; a troca de aba acontece mesmo assim
-    transition.ready.catch(() => {});
-    void transition.finished.finally(() => {
-      delete root.dataset.moving;
-      void reload();
-    });
+    if (next !== tab) setBack(order.indexOf(next) < order.indexOf(tab));
+    setTab(next);
+    window.scrollTo(0, 0);
+    void reload();
   };
 
   if (signedIn === false) return <Auth onDone={() => { setTab('table'); void reload(); }} />;
@@ -87,7 +70,7 @@ export function App() {
         {backend.demo && <p className="banner">Modo demonstração: os dados ficam só neste aparelho.</p>}
         {error && <p className="error">{error}</p>}
         {/* a key refaz o elemento a cada aba, o que dispara a animação */}
-        <div key={tab} className="page">
+        <div key={tab} className={back ? 'page back' : 'page'}>
           {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} />}
           {tab === 'feed' && <Feed data={data} onChange={reload} />}
           {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={() => go('feed')} />}
