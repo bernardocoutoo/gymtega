@@ -14,4 +14,16 @@ export type Checkin = {
   likes: string[];
   dislikes: string[];
 };
-export type Data = { meId: string; members: Member[]; seasons: Season[]; checkins: Checkin[] };
+/**
+ * members: só quem já foi aprovado (createdAt = quando entrou no grupo).
+ * pending: quem pediu para entrar; só a admin recebe essa lista.
+ * waiting: eu mesmo ainda estou esperando aprovação.
+ */
+export type Data = {
+  meId: string;
+  waiting: boolean;
+  members: Member[];
+  pending: Member[];
+  seasons: Season[];
+  checkins: Checkin[];
+};

@@ -7,7 +7,7 @@ import type { Data, Season } from '../types.ts';
 import { Avatar, message } from '../ui.tsx';
 import { Notifications } from './Notifications.tsx';
 
-export type Section = 'rules' | 'season';
+export type Section = 'rules' | 'season' | 'approvals';
 
 type Props = { data: Data; season: Season | undefined; onOpen: (section: Section) => void; onChange: () => Promise<void> };
 
@@ -73,6 +73,11 @@ export function Profile({ data, season, onOpen, onChange }: Props) {
 
       <button className="item" onClick={() => onOpen('rules')}>Regras e desempate <span>›</span></button>
       <button className="item" onClick={() => onOpen('season')}>Temporada e campeões <span>›</span></button>
+      {me.isAdmin && (
+        <button className="item" onClick={() => onOpen('approvals')}>
+          Novos participantes{data.pending.length ? ` (${data.pending.length})` : ''} <span>›</span>
+        </button>
+      )}
       <button
         className="link"
         onClick={() => run(async () => {

@@ -164,3 +164,8 @@ button.back-link { align-self: flex-start; padding-left: 0; }
 .viewfinder canvas.ready { opacity: 1; }
 
 .countdown { background: var(--card); border-radius: 20px; padding: 8px 16px; }
+
+/* aprovação de participantes */
+.person { display: flex; align-items: center; gap: 10px; }
+.person small { display: block; font-weight: 400; }
+button.danger { background: var(--lose-bg); color: var(--lose-text); font-weight: 600; }
