@@ -85,7 +85,7 @@ nav {
 nav button { flex: 1; max-width: 96px; background: none; font-size: 12px; padding: 8px 2px; color: var(--muted); }
 nav button.on { background: var(--accent); color: var(--on-accent); }
 
-.page { display: flex; flex-direction: column; gap: 12px; animation: enter 0.22s ease-out; }
+.page { display: flex; flex-direction: column; gap: 12px; animation: enter 0.22s ease-out backwards; }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
 
 .skeleton { animation: pulse 1.2s ease-in-out infinite alternate; background: var(--card); border-radius: 12px; }
@@ -97,4 +97,22 @@ nav button.on { background: var(--accent); color: var(--on-accent); }
 
 @media (prefers-reduced-motion: reduce) {
   .page, .skeleton { animation: none; }
+}
+
+button.celebration {
+  position: fixed; inset: 0; z-index: 10; border-radius: 0; background: #17181a; color: #a3a5a8;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+}
+.celebration svg { width: 200px; height: 200px; fill: #c6f24e; overflow: visible; }
+.celebration rect { transform-box: fill-box; transform-origin: center; animation: 0.45s cubic-bezier(0.3, 1.4, 0.6, 1) both; }
+.celebration rect.skewer { animation-name: skewer; }
+.celebration rect.from-left { animation-name: from-left; }
+.celebration rect.from-right { animation-name: from-right; }
+.celebration span { animation: enter 0.4s ease-out 1.5s both; }
+.celebration strong { display: block; font-size: 28px; color: #c6f24e; }
+@keyframes skewer { from { transform: scaleX(0); } }
+@keyframes from-left { from { transform: translateX(-90px); opacity: 0; } }
+@keyframes from-right { from { transform: translateX(90px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .celebration rect, .celebration span { animation: none; }
 }

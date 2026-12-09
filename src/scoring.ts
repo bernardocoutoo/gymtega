@@ -24,6 +24,14 @@ export function annulment(createdAt: string, dislikes: number, members: Member[]
   return { needed, annulled: others > 0 && dislikes >= needed };
 }
 
+/** Um check-in neste dia ainda soma ponto, ou os 5 da semana já foram? */
+export function earnsPoint(checkins: Checkin[], userId: string, seasonId: number, day: string): boolean {
+  const others = checkins.filter(
+    (c) => c.userId === userId && c.seasonId === seasonId && !c.annulled && c.day !== day && weekOf(c.day) === weekOf(day),
+  );
+  return new Set(others.map((c) => c.day)).size < WEEKLY_CAP;
+}
+
 export type Row = {
   member: Member;
   points: number;

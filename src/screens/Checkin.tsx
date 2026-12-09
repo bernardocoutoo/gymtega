@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { backend } from '../backend/index.ts';
 import { toJpeg } from '../image.ts';
-import { today } from '../scoring.ts';
+import { earnsPoint, today } from '../scoring.ts';
 import type { Data, Season } from '../types.ts';
 import { message, shortDate } from '../ui.tsx';
+import { Celebration } from './Celebration.tsx';
 
 const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
 
@@ -62,6 +63,7 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [celebration, setCelebration] = useState<{ point: boolean } | null>(null);
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
@@ -73,6 +75,9 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
     : today() < season.startsOn
       ? `A temporada começa em ${shortDate(season.startsOn)}.`
       : done ? 'Check-in de hoje feito. Volte amanhã.' : '';
+
+  // vem antes do bloqueio: se os dados recarregarem, a animação continua
+  if (celebration) return <Celebration point={celebration.point} onDone={onDone} />;
 
   if (blocked) {
     return (
@@ -90,9 +95,10 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
     if (!name) return setError('Escreva qual foi a atividade.');
     setBusy(true);
     setError('');
+    const point = earnsPoint(data.checkins, data.meId, season.id, today());
     try {
       await backend.createCheckin({ seasonId: season.id, activity: name, caption: caption.trim(), photo: photo.blob });
-      onDone();
+      setCelebration({ point });
     } catch (e) {
       setError(message(e));
       setBusy(false);
