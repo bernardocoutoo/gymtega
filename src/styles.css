@@ -84,3 +84,17 @@ nav {
 }
 nav button { flex: 1; max-width: 96px; background: none; font-size: 12px; padding: 8px 2px; color: var(--muted); }
 nav button.on { background: var(--accent); color: var(--on-accent); }
+
+.page { display: flex; flex-direction: column; gap: 12px; animation: enter 0.22s ease-out; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+
+.skeleton { animation: pulse 1.2s ease-in-out infinite alternate; background: var(--card); border-radius: 12px; }
+/* muda só o fundo, para não piscar a foto depois que ela carrega */
+@keyframes pulse { to { background-color: color-mix(in srgb, var(--card), var(--text) 10%); } }
+.skeleton.line { height: 14px; width: 55%; flex: none; }
+.skeleton.title { height: 28px; width: 35%; }
+.skeleton.block { height: 56px; flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page, .skeleton { animation: none; }
+}

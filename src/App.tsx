@@ -5,6 +5,7 @@ import { Checkin } from './screens/Checkin.tsx';
 import { Feed } from './screens/Feed.tsx';
 import { Rules } from './screens/Rules.tsx';
 import { Season } from './screens/Season.tsx';
+import { Skeleton } from './screens/Skeleton.tsx';
 import { Table } from './screens/Table.tsx';
 import type { Data } from './types.ts';
 import { message } from './ui.tsx';
@@ -48,10 +49,11 @@ export function App() {
   if (signedIn === false) return <Auth onDone={() => { setTab('table'); void reload(); }} />;
 
   if (!data) {
+    if (!error) return <Skeleton />;
     return (
       <main>
-        {error ? <p className="error">{error}</p> : <p className="muted">Carregando…</p>}
-        {error && <button className="primary" onClick={reload}>Tentar de novo</button>}
+        <p className="error">{error}</p>
+        <button className="primary" onClick={reload}>Tentar de novo</button>
       </main>
     );
   }
@@ -64,11 +66,14 @@ export function App() {
       <main>
         {backend.demo && <p className="banner">Modo demonstração: os dados ficam só neste aparelho.</p>}
         {error && <p className="error">{error}</p>}
-        {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} />}
-        {tab === 'feed' && <Feed data={data} onChange={reload} />}
-        {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={() => go('feed')} />}
-        {tab === 'rules' && <Rules />}
-        {tab === 'season' && <Season data={data} onChange={reload} />}
+        {/* a key refaz o elemento a cada aba, o que dispara a animação */}
+        <div key={tab} className="page">
+          {tab === 'table' && season && <Table data={data} season={season} onCheckin={() => go('checkin')} />}
+          {tab === 'feed' && <Feed data={data} onChange={reload} />}
+          {tab === 'checkin' && season && <Checkin data={data} season={season} onDone={() => go('feed')} />}
+          {tab === 'rules' && <Rules />}
+          {tab === 'season' && <Season data={data} onChange={reload} />}
+        </div>
       </main>
       <nav>
         {(Object.keys(tabs) as Tab[]).map((key) => (

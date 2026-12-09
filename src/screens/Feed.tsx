@@ -53,7 +53,11 @@ export function Feed({ data, onChange }: { data: Data; onChange: () => Promise<v
               <strong>{author.name}</strong>
               <span className="muted">{shortDate(post.day)}</span>
             </header>
-            {urls[post.photoPath] && <img className="photo" src={urls[post.photoPath]} alt={`Treino de ${author.name}`} loading="lazy" />}
+            {urls[post.photoPath] ? (
+              <img className="photo skeleton" src={urls[post.photoPath]} alt={`Treino de ${author.name}`} loading="lazy" />
+            ) : (
+              <div className="photo skeleton" />
+            )}
             <p><strong>{post.activity}</strong> {post.caption}</p>
             {post.annulled && <p className="error">Anulado pelo grupo</p>}
             <div className="row">
