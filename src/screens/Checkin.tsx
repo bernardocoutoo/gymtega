@@ -3,8 +3,9 @@ import { backend } from '../backend/index.ts';
 import { toJpeg } from '../image.ts';
 import { earnsPoint, today } from '../scoring.ts';
 import type { Data, Season } from '../types.ts';
-import { message, shortDate } from '../ui.tsx';
+import { message } from '../ui.tsx';
 import { DoneToday } from './DoneToday.tsx';
+import { PreSeason } from './PreSeason.tsx';
 
 const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
 
@@ -108,11 +109,6 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
   const done = data.checkins.some(
     (c) => c.userId === data.meId && c.seasonId === season.id && c.day === today() && !c.annulled,
   );
-  const blocked = season.closedAt
-    ? 'A temporada está encerrada. Aguarde a próxima.'
-    : today() < season.startsOn
-      ? `A temporada começa em ${shortDate(season.startsOn)}.`
-      : '';
 
   if (done && !season.closedAt) {
     return (
@@ -123,11 +119,11 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
     );
   }
 
-  if (blocked) {
+  if (season.closedAt || today() < season.startsOn) {
     return (
       <>
         <h1>Check-in de hoje</h1>
-        <p>{blocked}</p>
+        {season.closedAt ? <p>A temporada está encerrada. Aguarde a próxima.</p> : <PreSeason startsOn={season.startsOn} />}
       </>
     );
   }
