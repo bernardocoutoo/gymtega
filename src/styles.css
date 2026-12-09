@@ -140,3 +140,5 @@ button.back-link { align-self: flex-start; padding-left: 0; }
 .done .cut { stroke: var(--bg); stroke-linecap: round; }
 .done .hole { fill: var(--bg); }
 .done strong { font-size: 24px; color: var(--highlight); }
+
+[hidden] { display: none !important; }

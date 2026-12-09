@@ -10,7 +10,7 @@ import { DoneToday } from './DoneToday.tsx';
 const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
 
 /** Câmera ao vivo: não há opção de escolher da galeria. */
-function Camera({ onPhoto }: { onPhoto: (photo: Blob) => void }) {
+function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () => void; onPhoto: (photo: Blob) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
   const [ready, setReady] = useState(false);
@@ -32,22 +32,33 @@ function Camera({ onPhoto }: { onPhoto: (photo: Blob) => void }) {
         if (cancelled) return stop(s);
         stream = s;
         video.current!.srcObject = s;
-      } catch {
-        if (!cancelled) setError('Não consegui abrir a câmera. Libere o acesso à câmera para este site e volte aqui.');
+      } catch (e) {
+        if (cancelled) return;
+        const denied = e instanceof DOMException && e.name === 'NotAllowedError';
+        setError(denied ? 'A câmera está sem permissão.' : 'Não consegui abrir a câmera.');
       }
     })();
     return () => {
       cancelled = true;
       if (stream) stop(stream);
     };
-  }, [facing]);
+  }, [facing, attempt]);
 
-  if (error) return <p className="error">{error}</p>;
-
+  // o vídeo fica sempre montado (só escondido), para a nova tentativa ter onde ligar a câmera
   return (
     <>
-      <video ref={video} className="photo" autoPlay muted playsInline onLoadedMetadata={() => setReady(true)} />
-      <div className="row">
+      {error && (
+      <section>
+        <p className="error">{error}</p>
+        <button className="primary" onClick={onRetry}>Permitir câmera</button>
+        <p className="muted">Não apareceu o pedido? Libere na mão:</p>
+        <p className="muted"><strong>iPhone:</strong> Ajustes → Apps → Safari → Câmera → Permitir. Depois feche o app e abra de novo.</p>
+        <p className="muted"><strong>Samsung:</strong> Chrome → ⋮ → Configurações → Configurações do site → Câmera.</p>
+        <p className="muted">Abriu o link pelo WhatsApp ou Instagram? Abra no Safari ou no Chrome.</p>
+      </section>
+      )}
+      <video ref={video} hidden={error !== ''} className="photo" autoPlay muted playsInline onLoadedMetadata={() => setReady(true)} />
+      <div className="row" hidden={error !== ''}>
         <button onClick={() => setFacing(facing === 'user' ? 'environment' : 'user')}>Virar câmera</button>
         <button className="primary" disabled={!ready} onClick={async () => onPhoto(await toJpeg(video.current!))}>
           Tirar foto
@@ -64,6 +75,7 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [celebration, setCelebration] = useState<{ point: boolean } | null>(null);
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
@@ -101,7 +113,12 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
   const name = activity === 'Outro' ? other.trim() : activity;
 
   async function publish() {
-    if (!photo) return setError('Tire a foto primeiro.');
+    if (!photo) {
+      // sem foto: volta para a câmera e pede a permissão de novo
+      setAttempt((n) => n + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return setError('Falta a foto: permita a câmera e toque em "Tirar foto".');
+    }
     if (!name) return setError('Escreva qual foi a atividade.');
     setBusy(true);
     setError('');
@@ -124,7 +141,7 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
           <button onClick={() => setPhoto(null)}>Tirar outra</button>
         </>
       ) : (
-        <Camera onPhoto={(blob) => { setPhoto({ blob, url: URL.createObjectURL(blob) }); setError(''); }} />
+        <Camera attempt={attempt} onRetry={() => setAttempt((n) => n + 1)} onPhoto={(blob) => { setPhoto({ blob, url: URL.createObjectURL(blob) }); setError(''); }} />
       )}
       <div className="chips">
         {activities.map((a) => (
