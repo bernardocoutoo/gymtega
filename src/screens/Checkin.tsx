@@ -9,7 +9,7 @@ import { DoneToday } from './DoneToday.tsx';
 
 const activities = ['Musculação', 'Corrida', 'Trilha', 'Escalada', 'Outro'];
 
-/** Câmera ao vivo: não há opção de escolher da galeria. */
+/** Câmera ao vivo. A galeria é oferecida logo abaixo, no Checkin. */
 function Camera({ attempt, onRetry, onPhoto }: { attempt: number; onRetry: () => void; onPhoto: (photo: Blob) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
@@ -112,12 +112,26 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
 
   const name = activity === 'Outro' ? other.trim() : activity;
 
+  const usePhoto = (blob: Blob) => {
+    setPhoto({ blob, url: URL.createObjectURL(blob) });
+    setError('');
+  };
+
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return;
+    try {
+      usePhoto(await toJpeg(await createImageBitmap(file)));
+    } catch {
+      setError('Não consegui abrir essa foto. Tente outra.');
+    }
+  }
+
   async function publish() {
     if (!photo) {
       // sem foto: volta para a câmera e pede a permissão de novo
       setAttempt((n) => n + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      return setError('Falta a foto: permita a câmera e toque em "Tirar foto".');
+      return setError('Falta a foto: tire na hora ou escolha da galeria.');
     }
     if (!name) return setError('Escreva qual foi a atividade.');
     setBusy(true);
@@ -138,10 +152,23 @@ export function Checkin({ data, season, onDone }: { data: Data; season: Season; 
       {photo ? (
         <>
           <img className="photo" src={photo.url} alt="Foto do seu treino" />
-          <button onClick={() => setPhoto(null)}>Tirar outra</button>
+          <button onClick={() => setPhoto(null)}>Trocar foto</button>
         </>
       ) : (
-        <Camera attempt={attempt} onRetry={() => setAttempt((n) => n + 1)} onPhoto={(blob) => { setPhoto({ blob, url: URL.createObjectURL(blob) }); setError(''); }} />
+        <>
+          <Camera attempt={attempt} onRetry={() => setAttempt((n) => n + 1)} onPhoto={usePhoto} />
+          <label className="file gallery">
+            Escolher da galeria
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                void pickPhoto(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </label>
+        </>
       )}
       <div className="chips">
         {activities.map((a) => (

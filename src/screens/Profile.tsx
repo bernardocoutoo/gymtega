@@ -32,7 +32,6 @@ export function Profile({ data, season, onOpen, onChange }: Props) {
     setBusy(false);
   }
 
-  // a foto de perfil pode vir da galeria; só a do check-in precisa ser na hora
   const changePhoto = (file: File | undefined) =>
     file && run(async () => backend.updateProfile({ avatar: await toJpeg(await createImageBitmap(file), 512) }));
 
