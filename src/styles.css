@@ -72,9 +72,15 @@ form, .auth { display: flex; flex-direction: column; gap: 12px; }
 section, article { background: var(--card); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 article header { display: flex; align-items: center; gap: 8px; }
 article header .muted { margin-left: auto; }
-article { scroll-margin-top: 12px; }
+/* abaixo do dia preso no topo */
+article { scroll-margin-top: calc(56px + env(safe-area-inset-top)); }
 article.focused { animation: focused 2s ease-out; }
 @keyframes focused { from { box-shadow: 0 0 0 3px var(--highlight); } to { box-shadow: 0 0 0 3px transparent; } }
+/* o dia fica preso no topo enquanto os posts dele passam; o do dia seguinte empurra por cima */
+h2.day {
+  position: sticky; top: 0; z-index: 1; margin: 4px -16px -4px; background: var(--bg);
+  padding: calc(10px + env(safe-area-inset-top)) 16px 8px;
+}
 article button { background: var(--bg); }
 article button.on { background: var(--accent); }
 article.annulled .photo { filter: grayscale(1); opacity: 0.5; }

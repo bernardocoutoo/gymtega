@@ -1,4 +1,4 @@
-import type { Checkin, Member, Season } from './types.ts';
+import type { CheckinSummary, Member, Season } from './types.ts';
 
 export const WEEKLY_CAP = 5;
 export const VOTING_MS = 48 * 60 * 60 * 1000;
@@ -14,7 +14,7 @@ const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
 /** Número da semana, de segunda a domingo (01/01/1970 foi quinta). */
 export const weekOf = (day: string) => Math.floor((dayNumber(day) + 3) / 7);
 
-export const votingOpen = (c: Checkin, now = Date.now()) => now < Date.parse(c.createdAt) + VOTING_MS;
+export const votingOpen = (c: Pick<CheckinSummary, 'createdAt'>, now = Date.now()) => now < Date.parse(c.createdAt) + VOTING_MS;
 
 /** Anula quando mais da metade dos outros participantes deu dislike. */
 export function annulment(createdAt: string, dislikes: number, members: Member[]) {
@@ -25,7 +25,7 @@ export function annulment(createdAt: string, dislikes: number, members: Member[]
 }
 
 /** Um check-in neste dia ainda soma ponto, ou os 5 da semana já foram? */
-export function earnsPoint(checkins: Checkin[], userId: string, seasonId: number, day: string): boolean {
+export function earnsPoint(checkins: CheckinSummary[], userId: string, seasonId: number, day: string): boolean {
   const others = checkins.filter(
     (c) => c.userId === userId && c.seasonId === seasonId && !c.annulled && c.day !== day && weekOf(c.day) === weekOf(day),
   );
@@ -40,7 +40,7 @@ export type Row = {
   reachedAt: number;
 };
 
-function score(member: Member, checkins: Checkin[]): Row {
+function score(member: Member, checkins: CheckinSummary[]): Row {
   const mine = checkins.filter((c) => c.userId === member.id);
   const valid = mine.filter((c) => !c.annulled).sort((a, b) => a.day.localeCompare(b.day));
 
@@ -71,7 +71,7 @@ function score(member: Member, checkins: Checkin[]): Row {
 }
 
 /** Pontos, depois: menos anulados, maior sequência, quem chegou primeiro. */
-export function ranking(members: Member[], checkins: Checkin[], season: Season): Row[] {
+export function ranking(members: Member[], checkins: CheckinSummary[], season: Season): Row[] {
   const inSeason = checkins.filter((c) => c.seasonId === season.id);
   return members
     .filter((m) => !season.closedAt || Date.parse(m.createdAt) <= Date.parse(season.closedAt))

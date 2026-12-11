@@ -14,6 +14,8 @@ export type Checkin = {
   likes: string[];
   dislikes: string[];
 };
+/** O mínimo de cada check-in que a pontuação precisa; o feed busca o resto aos poucos. */
+export type CheckinSummary = Pick<Checkin, 'id' | 'seasonId' | 'userId' | 'day' | 'createdAt' | 'annulled'>;
 /**
  * members: só quem já foi aprovado (createdAt = quando entrou no grupo).
  * pending: quem pediu para entrar; só a admin recebe essa lista.
@@ -25,5 +27,7 @@ export type Data = {
   members: Member[];
   pending: Member[];
   seasons: Season[];
-  checkins: Checkin[];
+  checkins: CheckinSummary[];
 };
+/** Posição no feed (mais novo primeiro): data de criação e, no empate, o id. */
+export type FeedCursor = Pick<Checkin, 'createdAt' | 'id'>;

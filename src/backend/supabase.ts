@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Checkin, Data } from '../types.ts';
+import type { Checkin, Data, FeedCursor } from '../types.ts';
 import type { Backend } from './types.ts';
 
 const PAGE = 1000;
@@ -38,14 +38,43 @@ export function supabaseBackend(url: string, key: string): Backend {
     return Object.fromEntries(signed.map((s) => [s.path ?? '', s.signedUrl ?? '']));
   };
 
-  const allCheckins = async () => {
+  /** Busca de 1000 em 1000 até acabar (o Supabase devolve no máximo 1000 por vez). */
+  const everything = async (query: (from: number, to: number) => PromiseLike<Result>) => {
     const rows: any[] = [];
     for (let from = 0; ; from += PAGE) {
-      const page = check(await db.from('checkins_view').select('*').order('id').range(from, from + PAGE - 1)) ?? [];
+      const page = (check(await query(from, from + PAGE - 1)) as any[]) ?? [];
       rows.push(...page);
       if (page.length < PAGE) return rows;
     }
   };
+
+  // a pontuação só precisa disto; foto, legenda e votos o feed busca por página
+  const summaries = () =>
+    everything((from, to) =>
+      db.from('checkins_view').select('id, season_id, user_id, day, created_at, annulled').order('id').range(from, to),
+    );
+
+  const toCheckin = (c: any): Checkin => ({
+    id: c.id,
+    seasonId: c.season_id,
+    userId: c.user_id,
+    day: c.day,
+    createdAt: c.created_at,
+    activity: c.activity,
+    caption: c.caption,
+    photoPath: c.photo_path,
+    annulled: c.annulled,
+    needed: c.needed,
+    likes: c.likes,
+    dislikes: c.dislikes,
+  });
+
+  // filtros de posição no feed, que vai do mais novo (created_at, id) ao mais antigo
+  const at = (c: FeedCursor) => `created_at.eq."${c.createdAt}"`;
+  const older = (c: FeedCursor) => `created_at.lt."${c.createdAt}",and(${at(c)},id.lt.${c.id})`;
+  const upTo = (c: FeedCursor) => `created_at.gt."${c.createdAt}",and(${at(c)},id.gte.${c.id})`;
+  const feedQuery = () =>
+    db.from('checkins_view').select('*').order('created_at', { ascending: false }).order('id', { ascending: false });
 
   return {
     demo: false,
@@ -74,7 +103,7 @@ export function supabaseBackend(url: string, key: string): Backend {
       const [profiles, seasons, checkins] = await Promise.all([
         db.from('profiles').select('*').then(check),
         db.from('seasons').select('*').order('number').then(check),
-        allCheckins(),
+        summaries(),
       ]);
       const avatars = await photoUrls((profiles ?? []).flatMap((p) => (p.avatar_path ? [p.avatar_path] : [])));
       const member = (p: any, since: string) => ({
@@ -92,23 +121,20 @@ export function supabaseBackend(url: string, key: string): Backend {
         members: (profiles ?? []).filter((p) => p.approved_at).map((p) => member(p, p.approved_at)),
         pending: (profiles ?? []).filter((p) => !p.approved_at && p.id !== meId).map((p) => member(p, p.created_at)),
         seasons: (seasons ?? []).map((s) => ({ id: s.id, number: s.number, startsOn: s.starts_on, closedAt: s.closed_at })),
-        checkins: checkins.map(
-          (c): Checkin => ({
-            id: c.id,
-            seasonId: c.season_id,
-            userId: c.user_id,
-            day: c.day,
-            createdAt: c.created_at,
-            activity: c.activity,
-            caption: c.caption,
-            photoPath: c.photo_path,
-            annulled: c.annulled,
-            needed: c.needed,
-            likes: c.likes,
-            dislikes: c.dislikes,
-          }),
-        ),
+        checkins: checkins.map((c) => ({
+          id: c.id,
+          seasonId: c.season_id,
+          userId: c.user_id,
+          day: c.day,
+          createdAt: c.created_at,
+          annulled: c.annulled,
+        })),
       };
+    },
+    async feed({ after, upTo: until, limit = 20 }) {
+      if (until) return (await everything((from, to) => feedQuery().or(upTo(until)).range(from, to))).map(toCheckin);
+      const query = after ? feedQuery().or(older(after)) : feedQuery();
+      return ((check(await query.limit(limit)) as any[]) ?? []).map(toCheckin);
     },
     photoUrls,
     async createCheckin({ seasonId, activity, caption, photo }) {

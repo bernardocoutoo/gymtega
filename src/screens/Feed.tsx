@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { backend } from '../backend/index.ts';
 import { votingOpen } from '../scoring.ts';
-import type { Data } from '../types.ts';
-import { Avatar, message, shortDate } from '../ui.tsx';
+import type { Checkin, Data } from '../types.ts';
+import { Avatar, message } from '../ui.tsx';
 
 const PAGE = 20;
 const PAGO = 'PAGO 💪🏽';
@@ -16,18 +16,96 @@ type Props = {
   onFocused?: () => void;
 };
 
+/** "30/11/2026 - Segunda-feira" (o dia já vem no horário de Brasília) */
+const dayLabel = (day: string) => {
+  const date = new Date(`${day}T12:00:00Z`);
+  const weekday = date.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' });
+  const [y, m, d] = day.split('-');
+  return `${d}/${m}/${y} - ${weekday[0].toUpperCase()}${weekday.slice(1)}`;
+};
+
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
 export function Feed({ data, onChange, focus = null, onFocused }: Props) {
-  const [count, setCount] = useState(PAGE);
+  const [posts, setPosts] = useState<Checkin[]>([]);
+  const [status, setStatus] = useState<'loading' | 'more' | 'end' | 'failed'>('loading');
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [flash, setFlash] = useState<number | null>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const current = useRef<Checkin[]>([]);
+  // uma busca de cada vez, para a página seguinte e a atualização não se atropelarem
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const sorted = [...data.checkins].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const focusIndex = focus === null ? -1 : sorted.findIndex((p) => p.id === focus);
-  const posts = sorted.slice(0, Math.max(count, focusIndex + 1));
+  const run = (task: () => Promise<void>) => {
+    queue.current = queue.current.then(task).catch((e) => {
+      setError(message(e));
+      setStatus('failed');
+    });
+  };
+  const show = (next: Checkin[], more: boolean) => {
+    current.current = next;
+    setPosts(next);
+    setStatus(more ? 'more' : 'end');
+  };
+
+  const fetching = useRef(false);
+  const loadMore = () => {
+    if (fetching.current) return;
+    fetching.current = true;
+    run(async () => {
+      try {
+        const loaded = current.current;
+        const page = await backend.feed({ after: loaded.at(-1), limit: PAGE });
+        show([...loaded, ...page], page.length === PAGE);
+      } finally {
+        fetching.current = false;
+      }
+    });
+  };
+
+  // os dados do app recarregaram (voto, volta ao app): atualiza o que já está na tela e traz os novos do topo
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      loadMore();
+      return;
+    }
+    run(async () => {
+      const last = current.current.at(-1);
+      if (!last) return show(await backend.feed({ limit: PAGE }), true);
+      show(await backend.feed({ upTo: last }), status !== 'end');
+    });
+  }, [data]);
+
+  // rolagem infinita: busca a próxima página quando o fim da lista chega perto da tela
+  useEffect(() => {
+    if (status !== 'more' || !sentinel.current) return;
+    const observer = new IntersectionObserver((entries) => entries[0].isIntersecting && loadMore(), {
+      rootMargin: '800px',
+    });
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [status, posts.length]);
+
+  // post de uma notificação: carrega o feed até ele, se preciso, e rola até lá
+  const target = focus === null ? undefined : data.checkins.find((c) => c.id === focus);
+  const loadedTarget = posts.some((p) => p.id === focus);
+  useEffect(() => {
+    if (focus === null) return;
+    if (!loadedTarget) {
+      if (target) run(async () => show(await backend.feed({ upTo: target }), true));
+      return;
+    }
+    document.getElementById(`checkin-${focus}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setFlash(focus);
+    onFocused?.();
+  }, [focus, loadedTarget, target?.id]);
+
   const missing = posts.map((p) => p.photoPath).filter((p) => !urls[p]);
   const missingKey = missing.join();
-
   useEffect(() => {
     if (!missing.length) return;
     backend.photoUrls(missing).then(
@@ -35,15 +113,6 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
       (e) => setError(message(e)),
     );
   }, [missingKey]);
-
-  // o post pode ainda não ter chegado: espera os dados recarregarem e então rola até ele
-  useEffect(() => {
-    if (focusIndex < 0) return;
-    if (focusIndex >= count) setCount(focusIndex + 1);
-    document.getElementById(`checkin-${focus}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setFlash(focus);
-    onFocused?.();
-  }, [focus, focusIndex]);
 
   const member = (id: string) => data.members.find((m) => m.id === id);
   const names = (ids: string[]) => ids.map((id) => member(id)?.name).join(', ');
@@ -62,7 +131,7 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
     <>
       <h1>Feed</h1>
       {error && <p className="error">{error}</p>}
-      {!posts.length && (
+      {status === 'end' && !posts.length && (
         <div className="done">
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <path d="M62 14a38 38 0 1 0 24 54 32 32 0 0 1-24-54z" />
@@ -72,12 +141,15 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
           <span className="muted">Poste o primeiro treino e acorde a galera.</span>
         </div>
       )}
-      {posts.map((post) => {
+      {posts.flatMap((post, i) => {
         const author = member(post.userId);
-        if (!author) return null;
+        const newDay = i === 0 || posts[i - 1].day !== post.day;
+        const heading = newDay && <h2 key={`dia-${post.day}`} className="day">{dayLabel(post.day)}</h2>;
+        if (!author) return [heading];
         const open = votingOpen(post) && post.userId !== data.meId;
         const mine = post.likes.includes(data.meId) ? 1 : post.dislikes.includes(data.meId) ? -1 : 0;
-        return (
+        return [
+          heading,
           <article
             key={post.id}
             id={`checkin-${post.id}`}
@@ -87,7 +159,7 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
             <header>
               <Avatar member={author} />
               <strong>{author.name}</strong>
-              <span className="muted">{shortDate(post.day)}</span>
+              <span className="muted">{time(post.createdAt)}</span>
             </header>
             {urls[post.photoPath] ? (
               <img className="photo skeleton" src={urls[post.photoPath]} alt={`Treino de ${author.name}`} loading="lazy" />
@@ -109,10 +181,15 @@ export function Feed({ data, onChange, focus = null, onFocused }: Props) {
             <p className="muted">
               {votingOpen(post) ? `${post.dislikes.length} de ${post.needed} no VAR para anular` : 'Votação encerrada'}
             </p>
-          </article>
-        );
+          </article>,
+        ];
       })}
-      {data.checkins.length > count && <button onClick={() => setCount(count + PAGE)}>Ver mais</button>}
+      {(status === 'loading' || status === 'more') && (
+        <div ref={sentinel} aria-busy="true" aria-label="Carregando">
+          <div className="photo skeleton" />
+        </div>
+      )}
+      {status === 'failed' && <button onClick={() => { setError(''); setStatus('more'); loadMore(); }}>Tentar de novo</button>}
     </>
   );
 }

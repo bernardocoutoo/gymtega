@@ -1,4 +1,4 @@
-import type { Data } from '../types.ts';
+import type { Checkin, Data, FeedCursor } from '../types.ts';
 
 export type NewCheckin = { seasonId: number; activity: string; caption: string; photo: Blob };
 
@@ -9,6 +9,11 @@ export type Backend = {
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   load(): Promise<Data>;
+  /**
+   * Check-ins completos para o feed, do mais novo para o mais antigo.
+   * after: os `limit` seguintes a esse post. upTo: todos do topo até esse post, inclusive.
+   */
+  feed(page: { after?: FeedCursor; upTo?: FeedCursor; limit?: number }): Promise<Checkin[]>;
   photoUrls(paths: string[]): Promise<Record<string, string>>;
   createCheckin(input: NewCheckin): Promise<void>;
   vote(checkinId: number, value: 1 | -1 | 0): Promise<void>;
