@@ -46,6 +46,7 @@ Deno.serve(async (request) => {
   const message = JSON.stringify({
     title: `${author?.name ?? 'Alguém'} treinou! 💪🏽`,
     body: 'Vem ver e votar.',
+    checkinId: checkin.id, // o app abre o feed já nesse post
   });
 
   const results = await Promise.allSettled(
